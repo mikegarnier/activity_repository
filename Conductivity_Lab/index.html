@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conductivity Lab Simulation</title>
+<style>
+  :root{
+    --na:#f59e0b; --ca:#2563eb; --al:#d946ef; --cl:#16a34a;
+    --ink:#1e293b; --muted:#64748b; --bg:#eef2f6; --panel:#fff; --line:#d5dde6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:10px 18px;background:#1e293b;color:#fff;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:20px;margin:0}
+  header span{color:#cbd5e1;font-size:14px}
+  main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(380px,1fr);gap:14px;padding:14px;max-width:1550px;margin:0 auto}
+  @media (max-width:1050px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+  #scene{width:100%;aspect-ratio:900/560;display:block;border-radius:8px;touch-action:manipulation}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;font-size:14px;margin:8px 2px 4px}
+  .legend b{font-weight:600}
+  .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:5px;border:1px solid rgba(0,0,0,.35)}
+  .controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:10px}
+  .group{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#f8fafc}
+  .group h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .row{display:flex;gap:6px;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;padding:8px 11px;border-radius:7px;border:1px solid #94a3b8;background:#fff;color:var(--ink);cursor:pointer}
+  button:hover:not(:disabled){background:#f1f5f9}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.sel{font-weight:700;color:#fff}
+  button.record{background:#15803d;color:#fff;border-color:#15803d;font-weight:700}
+  button.record:hover:not(:disabled){background:#166534}
+  .tl{position:absolute;left:2%;top:2.5%;max-width:62%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+  #status{font-size:14px;color:#334155;background:rgba(241,245,249,.93);border:1px solid var(--line);border-radius:8px;padding:6px 10px;line-height:1.5}
+  #status b{color:var(--ink)}
+  .stage{position:relative}
+  #toast{font-size:14px;line-height:1.35;padding:7px 10px;border-radius:7px;
+         background:rgba(255,255,255,.93);border:1px solid var(--line);box-shadow:0 1px 4px rgba(0,0,0,.08);transition:opacity .3s;opacity:0;pointer-events:none}
+  #toast:empty{display:none}
+  #bUndo{position:absolute;left:2.2%;width:23.6%;top:45.5%;padding:5px 6px;font-size:clamp(11px,1.2vw,14px);background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  #bRecord{position:absolute;left:2.2%;width:23.6%;top:52.5%;padding:8px 6px;font-size:clamp(12px,1.5vw,17px);box-shadow:0 2px 6px rgba(0,0,0,.2)}
+  #toast.warn{color:#b45309;font-weight:600;border-color:#fcd34d}
+  #toast.ok{color:#15803d;font-weight:600;border-color:#86efac}
+  h2{font-size:17px;margin:0 0 10px}
+  .tables{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .dtable{border:2px solid var(--line);border-radius:8px;overflow:hidden}
+  .dtable .th{color:#fff;font-weight:700;text-align:center;padding:7px 4px;font-size:17px}
+  .dtable table{width:100%;border-collapse:collapse;font-size:15px}
+  .dtable th{background:#f1f5f9;font-size:12px;color:#475569;padding:5px 3px;font-weight:600;border-bottom:1px solid var(--line)}
+  .dtable td{padding:5px 6px;border-bottom:1px solid #edf1f5;text-align:center;font-variant-numeric:tabular-nums}
+  .dtable td:first-child{color:var(--muted);width:38%}
+  .dtable td.val{font-weight:700;font-size:16px}
+  .dtable tr.next td{background:#fef9c3}
+  .dtable tr.next td:first-child{font-weight:700;color:var(--ink)}
+  .dtable td.flash{animation:fl 1.2s ease-out}
+  @keyframes fl{0%{background:#86efac}100%{background:transparent}}
+  .warnmark{color:#dc2626;font-size:13px;margin-left:3px;cursor:help}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px}
+  details{margin-top:12px;font-size:14px;line-height:1.5}
+  summary{cursor:pointer;font-weight:700}
+  details ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Conductivity of Ionic Solutions — Lab Simulation</h1>
+  <span>NaCl · CaCl₂ · AlCl₃ · 20 mL deionized water · 8 drops each</span>
+</header>
+
+<main>
+  <section class="card">
+    <div class="stage">
+      <canvas id="scene" aria-label="Lab bench with conductivity meter, probe, beakers and dropper bottles"></canvas>
+      <div class="tl"><div id="status"></div><div id="toast"></div></div>
+      <button id="bUndo">↶ Undo last action</button>
+      <button id="bRecord" class="record">Record reading</button>
+    </div>
+    <div class="legend">
+      <b>Ions:</b>
+      <span><span class="dot" style="background:var(--na)"></span>Na⁺ sodium</span>
+      <span><span class="dot" style="background:var(--ca)"></span>Ca²⁺ calcium</span>
+      <span><span class="dot" style="background:var(--al)"></span>Al³⁺ aluminum</span>
+      <span><span class="dot" style="background:var(--cl)"></span>Cl⁻ chloride</span>
+    </div>
+
+    <div class="controls">
+      <div class="group">
+        <h3>Ionic solution</h3>
+        <div class="row" id="subBtns"></div>
+        <div class="row" style="margin-top:6px"><button id="bDrop">💧 Add 1 drop</button></div>
+      </div>
+      <div class="group">
+        <h3>Beaker</h3>
+        <div class="row">
+          <button id="bFill">Add 20 mL DI water</button>
+          <button id="bSwirl">Swirl</button>
+          <button id="bEmpty">Empty beaker</button>
+          <button id="bRinseB">Rinse beaker</button>
+        </div>
+      </div>
+      <div class="group">
+        <h3>Conductivity probe</h3>
+        <div class="row">
+          <button id="bProbe">Put probe in beaker</button>
+          <button id="bRinseP">Rinse probe</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Data Tables — Conductivity (µS/cm)</h2>
+    <div class="tables" id="tables"></div>
+    <div class="tools">
+      <button id="bCopy">Copy data</button>
+      <button id="bClear">Clear all data</button>
+      <label><input type="checkbox" id="cWarn" checked> Mark contaminated readings with ⚠</label>
+    </div>
+    <details open>
+      <summary>Lab procedure</summary>
+      <ol>
+        <li>Click a dropper bottle (or a solution button) to choose a solution.</li>
+        <li><b>Add 20 mL DI water</b> to the clean beaker.</li>
+        <li><b>Put the probe in the beaker</b>, wait for the reading to settle, then <b>Record</b> (0 drops).</li>
+        <li><b>Add 1 drop</b>, <b>Swirl</b>, wait for the reading to settle, then <b>Record</b>. Repeat until you have 8 drops.</li>
+        <li>Before the next solution: take the probe out, <b>Empty</b> the beaker, <b>Rinse the beaker</b>, and <b>Rinse the probe</b>.</li>
+      </ol>
+      A <b>colored glow</b> around the probe tip means solution is still on the probe. Leftover residue in the beaker or on the probe will contaminate your next solution.
+    </details>
+  </section>
+</main>
+
+<script>
+/* ===================== Adjustable lab settings ===================== */
+const STOCK_M   = 0.10;  // concentration of each dropper-bottle solution (mol/L)
+const DROP_ML   = 0.05;  // volume of one drop (mL)
+const WATER_ML  = 20;    // DI water added to the beaker (mL)
+const MAX_DROPS = 8;     // drops per substance
+const DI_BASE   = 1.5;   // conductivity of deionized water (µS/cm)
+const UNITS_PER_DROP = 3;   // formula units drawn per drop (visual only)
+const DIFFUSE_S = 40;    // seconds for an unswirled drop to spread on its own
+/* =================================================================== */
+
+const SUBS = {
+  NaCl:  { label:'NaCl',  color:'#f59e0b', ions:['Na','Cl'],           L0:126.4, If:1 },
+  CaCl2: { label:'CaCl₂', color:'#2563eb', ions:['Ca','Cl','Cl'],      L0:271.6, If:3 },
+  AlCl3: { label:'AlCl₃', color:'#d946ef', ions:['Al','Cl','Cl','Cl'], L0:418.0, If:6 },
+};
+const SUB_KEYS = Object.keys(SUBS);
+const IONS = {
+  Na:{ color:'#f59e0b', r:5   },
+  Ca:{ color:'#2563eb', r:5.5 },
+  Al:{ color:'#d946ef', r:6   },
+  Cl:{ color:'#16a34a', r:4.3 },
+};
+
+/* ---------- geometry (logical canvas units) ---------- */
+const W = 900, H = 560, BENCH = 495;
+const BK = { cx:440, w:230, top:260, bottom:495, inner:489, pxPerML:4.4 };
+BK.x = BK.cx - BK.w/2;
+const RB = { cx:640, w:110, top:365, bottom:495, inner:489 };
+const WB = { cx:775, w:56, top:383, bottom:495 };
+const NOZ = { x:729, y:347 };
+const BOTTLES = [ {sub:'NaCl',cx:705}, {sub:'CaCl2',cx:780}, {sub:'AlCl3',cx:855} ];
+const PROBE_L = 200;
+const POS = { rest:{x:280,tip:445}, beaker:{x:505,tip:484}, rinse:{x:640,tip:425} };
+const LIFT = 250;
+const DROP_X = 395;
+
+/* ---------- state ---------- */
+const S = {
+  selected:'NaCl',
+  beaker:{ vol:0, vis:0, groups:[], main:null, drops:0, contaminated:false,
+           residue:{}, resDots:[], rinseVis:0, tilt:0, swirl:0 },
+  probe:{ x:POS.rest.x, tip:POS.rest.tip, loc:'rest', residue:null, glow:0, glowSub:'NaCl' },
+  rinseLevel:14, squeeze:0, stream:null, dropper:null, fallDrop:null, splash:null,
+  display:0, nFac:1, nAdd:0, nTimer:0,
+  data:{}, busy:false,
+};
+SUB_KEYS.forEach(k => S.data[k] = Array(MAX_DROPS+1).fill(null));
+try { const d = JSON.parse(localStorage.getItem('condLabData')||'null');
+      if (d) SUB_KEYS.forEach(k => { if (Array.isArray(d[k])) S.data[k] = d[k].slice(0,MAX_DROPS+1); }); } catch(e){}
+function save(){ try{ localStorage.setItem('condLabData', JSON.stringify(S.data)); }catch(e){} }
+
+/* ---------- helpers ---------- */
+const rand = (a,b) => a + Math.random()*(b-a);
+const randn = () => { let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const lerp = (a,b,t) => a+(b-a)*t;
+const ease = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function tween(dur, fn){
+  return new Promise(res => {
+    const t0 = performance.now();
+    function step(now){
+      const t = Math.min(1,(now-t0)/dur);
+      fn(ease(t), t);
+      if (t < 1) requestAnimationFrame(step); else res();
+    }
+    requestAnimationFrame(step);
+  });
+}
+const label = s => SUBS[s].label;
+function fmt(v){ return v < 200 ? v.toFixed(1) : String(Math.round(v)); }
+
+/* ---------- canvas setup ---------- */
+const cv = document.getElementById('scene');
+const ctx = cv.getContext('2d');
+function resize(){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth;
+  cv.width = Math.round(w*dpr);
+  cv.height = Math.round(w*H/W*dpr);
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* ---------- chemistry ---------- */
+function liquidBounds(){
+  const b = S.beaker;
+  const top = BK.inner - b.vis*BK.pxPerML;
+  return { x0:BK.x+9, x1:BK.x+BK.w-9, top:top+5, bot:BK.inner-5, surf:top };
+}
+function totals(){
+  const t = {}; S.beaker.groups.forEach(g => t[g.sub] = (t[g.sub]||0) + g.amt); return t;
+}
+function dominant(){
+  const t = totals(); let best=null, m=0;
+  for (const k in t) if (t[k] > m){ m=t[k]; best=k; }
+  return best ? { sub:best, amt:m } : null;
+}
+function targetReading(){
+  const b = S.beaker, p = S.probe;
+  if (p.loc !== 'beaker' || b.vol <= 0 || b.vis < b.vol*0.9) return 0;
+  let totAmt = 0; const eff = {};
+  b.groups.forEach(g => { totAmt += g.amt; eff[g.sub] = (eff[g.sub]||0) + g.amt*(0.12 + 0.88*g.mix); });
+  const V = b.vol + totAmt*DROP_ML;
+  let I = 0; const conc = {};
+  for (const s in eff){ conc[s] = eff[s]*DROP_ML*STOCK_M/V; I += conc[s]*SUBS[s].If; }
+  let k = DI_BASE;
+  for (const s in conc) k += SUBS[s].L0*(1 - 0.45*Math.sqrt(I))*conc[s]*1000;
+  return k;
+}
+
+function addGroup(sub, amt, mix, cx, cy, kind){
+  const g = { sub, amt, mix, cx, cy, kind, dots:[] };
+  const units = Math.max(1, Math.round(amt*UNITS_PER_DROP));
+  const L = liquidBounds();
+  for (let u=0; u<units; u++) for (const ion of SUBS[sub].ions){
+    let x, y;
+    if (mix >= 1){ x = rand(L.x0, L.x1); y = rand(L.top, L.bot); }
+    else { x = cx + rand(-9,9); y = cy + rand(-5,5); }
+    g.dots.push({ ion, x, y, vx:rand(-25,25), vy:rand(-25,25) });
+  }
+  S.beaker.groups.push(g);
+  return g;
+}
+function transferProbeResidue(){
+  const p = S.probe, b = S.beaker;
+  if (!p.residue || b.vol <= 0) return;
+  const r = p.residue;
+  if (!(b.main === r.sub && b.drops > 0)){
+    const hy = POS.beaker.tip - 24;
+    addGroup(r.sub, r.amt, 0.35, POS.beaker.x - 4, hy, 'contam');
+    b.contaminated = true;
+  }
+  p.residue = null;
+}
+function probeLeavesBeaker(){
+  const p = S.probe, b = S.beaker;
+  if (b.vol <= 0) return;
+  const d = dominant();
+  p.residue = d ? { sub:d.sub, amt:Math.min(0.35, d.amt) } : null;
+}
+
+/* ---------- actions ---------- */
+const undoStack = [];
+const clone = o => JSON.parse(JSON.stringify(o));
+function snapshot(name){
+  const p = S.probe;
+  undoStack.push({ name, beaker:clone(S.beaker), data:clone(S.data), rinseLevel:S.rinseLevel,
+    probe:{ x:p.x, tip:p.tip, loc:p.loc, residue:clone(p.residue), glowSub:p.glowSub } });
+  if (undoStack.length > 40) undoStack.shift();
+}
+function undo(){
+  if (S.busy || !undoStack.length) return;
+  const u = undoStack.pop();
+  S.beaker = u.beaker; S.data = u.data; S.rinseLevel = u.rinseLevel;
+  Object.assign(S.probe, u.probe);
+  S.dropper = S.fallDrop = S.splash = S.stream = null; S.squeeze = 0;
+  save(); renderUI();
+  toast(`Undid: ${u.name}.`, 'ok');
+}
+async function run(name, fn){
+  if (S.busy) return;
+  snapshot(name);
+  S.busy = true; renderUI();
+  try { await fn(); } finally { S.busy = false; renderUI(); }
+}
+
+async function moveProbe(to){
+  const p = S.probe, tgt = POS[to];
+  if (p.loc === to) return;
+  if (p.loc === 'beaker') probeLeavesBeaker();
+  p.loc = 'moving';
+  const y0 = p.tip;
+  if (y0 > LIFT) await tween(500, e => p.tip = lerp(y0, LIFT, e));
+  const x0 = p.x;
+  if (Math.abs(x0-tgt.x) > 1) await tween(550, e => p.x = lerp(x0, tgt.x, e));
+  const y1 = p.tip;
+  await tween(500, e => p.tip = lerp(y1, tgt.tip, e));
+  p.loc = to;
+  if (to === 'beaker') transferProbeResidue();
+}
+
+async function streamTo(target, ms, during){
+  S.stream = { to:target, a:0 };
+  await tween(180, e => { S.stream.a = e; S.squeeze = e; });
+  await tween(ms, (e,t) => { if (during) during(e,t); });
+  await tween(180, e => { S.stream.a = 1-e; S.squeeze = 1-e; });
+  S.stream = null; S.squeeze = 0;
+}
+
+function toggleProbe(){
+  run(S.probe.loc === 'beaker' ? 'Take probe out' : 'Put probe in beaker', async () => {
+    if (S.probe.loc === 'beaker') await moveProbe('rest');
+    else {
+      await moveProbe('beaker');
+      if (S.beaker.vol <= 0) toast('The beaker is empty — the probe is reading air.', 'warn');
+    }
+  });
+}
+
+function fillBeaker(){
+  const b = S.beaker;
+  if (b.vol > 0) return toast('The beaker already has water in it. Empty it first to start over.', 'warn');
+  run('Add 20 mL DI water', async () => {
+    const L0 = liquidBounds();
+    await streamTo({ x:470, y:L0.surf-4 }, 1300, e => { b.vis = WATER_ML*e; });
+    b.vol = WATER_ML; b.vis = WATER_ML;
+    // leftover residue in an unrinsed beaker dissolves into the fresh water
+    for (const s in b.residue){ addGroup(s, b.residue[s], 1, 0, 0, 'contam'); b.contaminated = true; }
+    b.residue = {}; b.resDots = [];
+    if (S.probe.loc === 'beaker') transferProbeResidue();
+    toast('Added 20 mL of deionized water.', 'ok');
+  });
+}
+
+function addDrop(){
+  const b = S.beaker, sub = S.selected;
+  if (b.vol <= 0) return toast('Add 20 mL of DI water to the beaker first.', 'warn');
+  if (b.main && b.main !== sub)
+    return toast(`This beaker already has ${label(b.main)} in it. Empty and rinse the beaker before testing ${label(sub)}.`, 'warn');
+  if (b.drops >= MAX_DROPS)
+    return toast(`You have already added ${MAX_DROPS} drops of ${label(sub)}. Finish up and move to the next solution.`, 'warn');
+  run(`Add 1 drop of ${label(sub)}`, async () => {
+    S.dropper = { sub, y:150, a:0 };
+    await tween(380, e => { S.dropper.y = lerp(150, 232, e); S.dropper.a = e; });
+    const L = liquidBounds();
+    S.fallDrop = { x:DROP_X, y:236, sub };
+    await tween(300, (e,t) => { S.fallDrop.y = lerp(236, L.surf, t*t); });
+    S.fallDrop = null;
+    S.splash = { x:DROP_X, y:L.surf, t:0 };
+    addGroup(sub, 1, 0, DROP_X, L.top+3, 'drop');
+    b.main = sub; b.drops++;
+    tween(500, e => { if (S.splash) S.splash.t = e; }).then(() => S.splash = null);
+    await tween(300, e => { S.dropper.y = lerp(232, 150, e); S.dropper.a = 1-e; });
+    S.dropper = null;
+  });
+}
+
+function swirl(){
+  const b = S.beaker;
+  if (b.vol <= 0) return toast('There is nothing in the beaker to swirl.', 'warn');
+  run('Swirl', async () => {
+    const m0 = b.groups.map(g => g.mix);
+    await tween(1500, (e,t) => {
+      const env = Math.sin(Math.PI*t);
+      b.swirl = env;
+      b.tilt = Math.sin(t*Math.PI*6)*0.04*env;
+      b.groups.forEach((g,i) => { if (m0[i] !== undefined) g.mix = Math.max(g.mix, lerp(m0[i], 1, t)); });
+    });
+    b.swirl = 0; b.tilt = 0;
+    b.groups.forEach(g => g.mix = 1);
+  });
+}
+
+function emptyBeaker(){
+  const b = S.beaker;
+  if (b.vol <= 0) return toast('The beaker is already empty.', 'warn');
+  run('Empty beaker', async () => {
+    if (S.probe.loc === 'beaker') await moveProbe('rest');
+    const t = totals();
+    const v0 = b.vis;
+    await tween(1000, (e,tt) => { b.vis = lerp(v0, 0, e); b.tilt = -0.06*Math.sin(Math.PI*tt); });
+    b.tilt = 0; b.vis = 0; b.vol = 0;
+    // a thin film of solution stays behind unless the beaker is rinsed
+    for (const s in t) if (t[s] > 0) b.residue[s] = (b.residue[s]||0) + Math.max(0.3, 0.06*t[s]);
+    makeResidueDots();
+    b.groups = []; b.main = null; b.drops = 0; b.contaminated = false;
+    toast('Beaker emptied into the waste.', 'ok');
+  });
+}
+function makeResidueDots(){
+  const b = S.beaker; b.resDots = [];
+  for (const s in b.residue){
+    const n = Math.max(1, Math.round(b.residue[s]*4));
+    for (let i=0;i<n;i++) for (const ion of SUBS[s].ions)
+      b.resDots.push({ ion, x:rand(BK.x+14, BK.x+BK.w-14), y:rand(BK.inner-7, BK.inner-2) });
+  }
+}
+
+function rinseBeaker(){
+  const b = S.beaker;
+  if (b.vol > 0) return toast('Empty the beaker before rinsing it.', 'warn');
+  run('Rinse beaker', async () => {
+    if (S.probe.loc === 'beaker') await moveProbe('rest');
+    await streamTo({ x:470, y:BK.inner-30 }, 800, e => { b.rinseVis = 5*e; });
+    const n0 = b.resDots.length;
+    await tween(600, (e,t) => { b.tilt = 0.05*Math.sin(t*Math.PI*4)*Math.sin(Math.PI*t); b.resDots.length = Math.round(n0*(1-e)); });
+    await tween(700, (e,t) => { b.rinseVis = 5*(1-e); b.tilt = -0.06*Math.sin(Math.PI*t); });
+    b.tilt = 0; b.rinseVis = 0; b.residue = {}; b.resDots = [];
+    toast('Beaker rinsed with DI water.', 'ok');
+  });
+}
+
+function rinseProbe(){
+  run('Rinse probe', async () => {
+    await moveProbe('rinse');
+    const p = S.probe;
+    const a0 = p.residue ? p.residue.amt : 0;
+    const lvl0 = S.rinseLevel;
+    await streamTo({ x:POS.rinse.x+8, y:POS.rinse.tip-26 }, 1400, e => {
+      if (p.residue) p.residue.amt = a0*(1-e);
+      S.rinseLevel = Math.min(60, lvl0 + 6*e);
+    });
+    p.residue = null;
+    await moveProbe('rest');
+    toast('Probe rinsed with DI water.', 'ok');
+  });
+}
+
+function record(){
+  if (S.busy) return;
+  const b = S.beaker;
+  if (S.probe.loc !== 'beaker' || b.vol <= 0)
+    return toast('Put the probe into the solution in the beaker before recording.', 'warn');
+  const sub = b.main || S.selected, row = b.drops;
+  if (row > MAX_DROPS) return toast('That table is full.', 'warn');
+  const shown = fmt(S.display);
+  const old = S.data[sub][row];
+  snapshot(`Record ${shown} µS/cm`);
+  S.data[sub][row] = { v:shown, c:b.contaminated };
+  save(); renderUI(sub, row);
+  let msg = `Recorded ${shown} µS/cm → ${label(sub)} table, ${row} drop${row===1?'':'s'}${old ? ' (replaced the old value)' : ''}.`;
+  const tgt = targetReading();
+  if (b.groups.some(g => g.kind==='drop' && g.mix < 0.9)) msg += ' Tip: swirl after each drop!';
+  else if (Math.abs(tgt - S.display) > Math.max(0.5, 0.02*tgt)) msg += ' Tip: wait for the reading to settle.';
+  toast(msg, 'ok');
+}
+
+/* ---------- UI ---------- */
+const $ = id => document.getElementById(id);
+const subBtns = $('subBtns');
+SUB_KEYS.forEach(k => {
+  const btn = document.createElement('button');
+  btn.textContent = SUBS[k].label; btn.dataset.sub = k;
+  btn.onclick = () => selectSub(k);
+  subBtns.appendChild(btn);
+});
+function selectSub(k){ if (S.busy) return; S.selected = k; renderUI(); }
+
+$('bDrop').onclick = addDrop;
+$('bFill').onclick = fillBeaker;
+$('bSwirl').onclick = swirl;
+$('bEmpty').onclick = emptyBeaker;
+$('bRinseB').onclick = rinseBeaker;
+$('bProbe').onclick = toggleProbe;
+$('bRinseP').onclick = rinseProbe;
+$('bRecord').onclick = record;
+$('bUndo').onclick = undo;
+$('cWarn').onchange = () => renderUI();
+$('bClear').onclick = () => {
+  if (!confirm('Clear all recorded data?')) return;
+  SUB_KEYS.forEach(k => S.data[k] = Array(MAX_DROPS+1).fill(null));
+  save(); renderUI();
+};
+$('bCopy').onclick = () => {
+  let t = 'Drops\t' + SUB_KEYS.map(k => SUBS[k].label.replace('₂','2').replace('₃','3') + ' (µS/cm)').join('\t') + '\n';
+  for (let r=0;r<=MAX_DROPS;r++) t += r + '\t' + SUB_KEYS.map(k => S.data[k][r] ? S.data[k][r].v : '').join('\t') + '\n';
+  const done = () => toast('Data copied — paste it into a spreadsheet or document.', 'ok');
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => fallbackCopy(t, done));
+  else fallbackCopy(t, done);
+};
+function fallbackCopy(t, done){
+  const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta);
+  ta.select(); try { document.execCommand('copy'); done(); } catch(e){} ta.remove();
+}
+
+let toastTimer;
+function toast(msg, cls){
+  const el = $('toast'); el.textContent = msg; el.className = cls || ''; el.style.opacity = 1;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.style.opacity = 0, 5000);
+}
+
+function renderUI(flashSub, flashRow){
+  const b = S.beaker, p = S.probe, busy = S.busy;
+  document.querySelectorAll('.controls button, #bRecord').forEach(x => x.disabled = busy);
+  subBtns.querySelectorAll('button').forEach(x => {
+    const on = x.dataset.sub === S.selected;
+    x.classList.toggle('sel', on);
+    x.style.background = on ? SUBS[x.dataset.sub].color : '';
+    x.style.borderColor = on ? SUBS[x.dataset.sub].color : '';
+  });
+  $('bUndo').disabled = busy || !undoStack.length;
+  $('bDrop').textContent = `💧 Add 1 drop of ${label(S.selected)}`;
+  $('bProbe').textContent = p.loc === 'beaker' ? 'Take probe out' : 'Put probe in beaker';
+
+  let bk;
+  if (b.vol <= 0) bk = 'empty';
+  else bk = `${WATER_ML} mL DI water` + (b.drops ? ` + <b>${b.drops}</b> drop${b.drops>1?'s':''} of <b>${label(b.main)}</b>` : '');
+  const pl = { rest:'in holder', beaker:'in beaker', rinse:'over rinse beaker', moving:'moving' }[p.loc];
+  const nextSub = b.main || S.selected;
+  $('status').innerHTML =
+    `<b>Beaker:</b> ${bk} &nbsp;|&nbsp; <b>Probe:</b> ${pl}<br>` +
+    `<b>Next recording goes to:</b> ${label(nextSub)} table, ${b.drops} drop${b.drops===1?'':'s'}`;
+
+  const showWarn = $('cWarn').checked;
+  const wrap = $('tables'); wrap.innerHTML = '';
+  SUB_KEYS.forEach(k => {
+    const d = document.createElement('div'); d.className = 'dtable';
+    d.style.borderColor = SUBS[k].color;
+    let h = `<div class="th" style="background:${SUBS[k].color}">${SUBS[k].label}</div>
+      <table><thead><tr><th>Drops</th><th>µS/cm</th></tr></thead><tbody>`;
+    for (let r=0;r<=MAX_DROPS;r++){
+      const e = S.data[k][r];
+      const isNext = (k === nextSub && r === b.drops && b.vol > 0);
+      const fl = (k === flashSub && r === flashRow) ? ' flash' : '';
+      const v = e ? e.v + (e.c && showWarn ? '<span class="warnmark" title="Contaminated: the probe or beaker had leftover solution from before.">⚠</span>' : '') : '';
+      h += `<tr class="${isNext?'next':''}"><td>${r}</td><td class="val${fl}">${v}</td></tr>`;
+    }
+    d.innerHTML = h + '</tbody></table>';
+    wrap.appendChild(d);
+  });
+}
+
+/* ---------- canvas interaction ---------- */
+function toLogical(e){
+  const r = cv.getBoundingClientRect();
+  return { x:(e.clientX-r.left)*W/r.width, y:(e.clientY-r.top)*H/r.height };
+}
+function hit(pt){
+  for (const b of BOTTLES) if (Math.abs(pt.x-b.cx) < 32 && pt.y > 40 && pt.y < 176) return { type:'bottle', sub:b.sub };
+  const p = S.probe;
+  if (Math.abs(pt.x-p.x) < 16 && pt.y > p.tip-PROBE_L-12 && pt.y < p.tip+6) return { type:'probe' };
+  return null;
+}
+cv.addEventListener('click', e => {
+  const h = hit(toLogical(e)); if (!h) return;
+  if (h.type === 'bottle') selectSub(h.sub);
+  else if (h.type === 'probe') toggleProbe();
+});
+cv.addEventListener('mousemove', e => { cv.style.cursor = hit(toLogical(e)) ? 'pointer' : 'default'; });
+
+/* ---------- simulation update ---------- */
+function update(dt){
+  const b = S.beaker, p = S.probe;
+  const L = liquidBounds();
+  const midY = (L.top+L.bot)/2;
+  const K = 61, G = 3;
+  const sw = b.swirl;
+  for (const g of b.groups){
+    if (g.kind === 'drop' || g.kind === 'contam') g.mix = Math.min(1, g.mix + dt/DIFFUSE_S);
+    const rx = 14 + g.mix*BK.w, ry = 8 + g.mix*(L.bot-L.top);
+    const gx0 = Math.max(L.x0, g.cx-rx), gx1 = Math.min(L.x1, g.cx+rx);
+    const gy0 = Math.max(L.top, g.cy-ry), gy1 = Math.min(L.bot, Math.max(L.top, g.cy+ry));
+    const cap = 45 + 140*sw;
+    for (const d of g.dots){
+      d.vx = d.vx*Math.exp(-G*dt) + randn()*K*Math.sqrt(dt);
+      d.vy = d.vy*Math.exp(-G*dt) + randn()*K*Math.sqrt(dt);
+      if (sw > 0){
+        d.vx += sw*(d.y < midY ? 1 : -1)*420*dt;
+        d.vy += sw*(d.x < BK.cx ? -1 : 1)*260*dt;
+      }
+      const sp = Math.hypot(d.vx, d.vy);
+      if (sp > cap){ d.vx *= cap/sp; d.vy *= cap/sp; }
+      d.x += d.vx*dt; d.y += d.vy*dt;
+      if (d.x < gx0){ d.x = gx0; d.vx = Math.abs(d.vx); }
+      if (d.x > gx1){ d.x = gx1; d.vx = -Math.abs(d.vx); }
+      if (d.y < gy0){ d.y = gy0; d.vy = Math.abs(d.vy); }
+      if (d.y > gy1){ d.y = gy1; d.vy = -Math.abs(d.vy); }
+    }
+  }
+  // probe glow
+  if (p.residue) p.glowSub = p.residue.sub;
+  const gt = p.residue ? Math.min(1, p.residue.amt*2.6) : 0;
+  p.glow += (gt - p.glow)*Math.min(1, dt*5);
+  // meter
+  S.nTimer -= dt;
+  if (S.nTimer <= 0){ S.nTimer = 0.45; S.nFac = 1 + randn()*0.003; S.nAdd = randn()*0.12; }
+  const tgt = targetReading();
+  const goal = tgt > 0 ? Math.max(0, tgt*S.nFac + S.nAdd) : 0;
+  S.display += (goal - S.display)*(1 - Math.exp(-dt/0.45));
+  if (S.display < 0.05 && goal === 0) S.display = 0;
+}
+
+/* ---------- drawing ---------- */
+function rr(x,y,w,h,r){
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function text(t,x,y,font,color,align){
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align||'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(t,x,y);
+}
+
+function drawBackground(){
+  const g = ctx.createLinearGradient(0,0,0,BENCH);
+  g.addColorStop(0,'#f8fafc'); g.addColorStop(1,'#e2e8f0');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,BENCH);
+  const w = ctx.createLinearGradient(0,BENCH,0,H);
+  w.addColorStop(0,'#475569'); w.addColorStop(0.12,'#334155'); w.addColorStop(1,'#1e293b');
+  ctx.fillStyle = w; ctx.fillRect(0,BENCH,W,H-BENCH);
+  ctx.fillStyle = '#64748b'; ctx.fillRect(0,BENCH,W,3);
+}
+
+function drawShelfAndBottles(now){
+  // shelf
+  ctx.fillStyle = '#a16207'; ctx.fillRect(665,172,232,9);
+  ctx.fillStyle = '#854d0e'; ctx.fillRect(665,181,232,3);
+  ctx.fillStyle = '#78716c'; ctx.fillRect(690,184,6,20); ctx.fillRect(866,184,6,20);
+  for (const bt of BOTTLES){
+    const s = SUBS[bt.sub], cx = bt.cx, sel = S.selected === bt.sub;
+    if (sel){
+      ctx.save(); ctx.globalAlpha = 0.18 + 0.06*Math.sin(now/300);
+      ctx.fillStyle = s.color; ctx.beginPath(); rr(cx-35,38,70,136,10); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.5; ctx.beginPath(); rr(cx-35,38,70,136,10); ctx.stroke();
+    }
+    // bulb
+    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.ellipse(cx, 66, 9, 15, 0, 0, Math.PI*2); ctx.fill();
+    // cap
+    ctx.fillStyle = '#e5e7eb'; ctx.beginPath(); rr(cx-11,76,22,13,3); ctx.fill();
+    ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 1; ctx.stroke();
+    // neck + body (amber glass)
+    const gg = ctx.createLinearGradient(cx-26,0,cx+26,0);
+    gg.addColorStop(0,'#92400e'); gg.addColorStop(0.35,'#d97706'); gg.addColorStop(1,'#78350f');
+    ctx.fillStyle = gg;
+    ctx.beginPath(); rr(cx-8,88,16,12,2); ctx.fill();
+    ctx.beginPath(); rr(cx-26,98,52,74,8); ctx.fill();
+    // label
+    ctx.fillStyle = '#fff'; ctx.beginPath(); rr(cx-22,112,44,46,3); ctx.fill();
+    ctx.fillStyle = s.color; ctx.fillRect(cx-22,112,44,6);
+    text(s.label, cx, 138, 'bold 15px system-ui, sans-serif', '#111827');
+    text(STOCK_M.toFixed(2)+' M', cx, 152, '11px system-ui, sans-serif', '#374151');
+  }
+}
+
+function drawMeter(){
+  const x=20, y=340, w=212, h=155;
+  const g = ctx.createLinearGradient(0,y,0,y+h);
+  g.addColorStop(0,'#475569'); g.addColorStop(1,'#1e293b');
+  ctx.fillStyle = g; ctx.beginPath(); rr(x,y,w,h,12); ctx.fill();
+  text('CONDUCTIVITY METER', x+w/2, y+20, 'bold 11px system-ui, sans-serif', '#e2e8f0');
+  // screen
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); rr(x+14,y+28,w-28,76,6); ctx.fill();
+  ctx.fillStyle = '#b9d7a8'; ctx.beginPath(); rr(x+18,y+32,w-36,68,4); ctx.fill();
+  const on = S.probe.loc === 'beaker' && S.beaker.vol > 0;
+  text(fmt(S.display), x+w-26, y+80, 'bold 36px "Courier New", Courier, monospace', '#1a2e14', 'right');
+  text('µS/cm', x+w-26, y+95, 'bold 11px system-ui, sans-serif', '#1a2e14', 'right');
+  text('COND', x+26, y+46, '10px system-ui, sans-serif', '#3f5c33', 'left');
+  // buttons
+  const cols = ['#ef4444','#94a3b8','#94a3b8'];
+  cols.forEach((c,i) => { ctx.fillStyle = c; ctx.beginPath(); rr(x+24+i*58,y+118,44,18,5); ctx.fill(); });
+  // jack
+  ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(x+w-2, y+50, 6, 0, Math.PI*2); ctx.fill();
+}
+
+function drawHolder(){
+  ctx.fillStyle = '#64748b'; ctx.fillRect(298,255,6,BENCH-255);
+  ctx.fillStyle = '#334155'; ctx.beginPath(); rr(278,488,46,9,3); ctx.fill();
+  ctx.fillStyle = '#94a3b8'; ctx.fillRect(286,272,16,6);
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(286,268); ctx.lineTo(286,282); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(272,268); ctx.lineTo(272,282); ctx.stroke();
+}
+
+function beakerOutline(x, top, w, bottom){
+  ctx.beginPath();
+  ctx.moveTo(x-7, top-3);
+  ctx.lineTo(x, top+5);
+  ctx.lineTo(x, bottom-8);
+  ctx.quadraticCurveTo(x, bottom, x+8, bottom);
+  ctx.lineTo(x+w-8, bottom);
+  ctx.quadraticCurveTo(x+w, bottom, x+w, bottom-8);
+  ctx.lineTo(x+w, top+2);
+  ctx.lineTo(x+w+3, top-2);
+}
+
+function drawRinseBeaker(){
+  const x = RB.cx - RB.w/2;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(x, RB.top, RB.w, RB.bottom-RB.top);
+  ctx.fillStyle = 'rgba(147,197,253,0.45)';
+  ctx.fillRect(x+3, RB.inner-S.rinseLevel, RB.w-6, S.rinseLevel);
+  ctx.fillStyle = 'rgba(96,165,250,0.5)';
+  ctx.fillRect(x+3, RB.inner-S.rinseLevel, RB.w-6, 2);
+}
+function drawRinseBeakerFront(){
+  const x = RB.cx - RB.w/2;
+  ctx.strokeStyle = 'rgba(71,85,105,0.85)'; ctx.lineWidth = 2.5;
+  beakerOutline(x, RB.top, RB.w, RB.bottom); ctx.stroke();
+  text('RINSE', RB.cx, 452, 'bold 12px system-ui, sans-serif', 'rgba(51,65,85,0.75)');
+  text('(waste)', RB.cx, 466, '11px system-ui, sans-serif', 'rgba(51,65,85,0.65)');
+}
+
+function drawWashBottle(){
+  const cx = WB.cx, sq = S.squeeze;
+  ctx.save();
+  ctx.translate(cx, WB.bottom); ctx.scale(1 - 0.08*sq, 1); ctx.translate(-cx, -WB.bottom);
+  ctx.fillStyle = 'rgba(241,245,249,0.92)'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); rr(cx-WB.w/2, WB.top, WB.w, WB.bottom-WB.top, 12); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(147,197,253,0.5)';
+  ctx.beginPath(); rr(cx-WB.w/2+3, WB.top+34, WB.w-6, WB.bottom-WB.top-37, 9); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#94a3b8';
+  ctx.beginPath(); rr(cx-12, WB.top-12, 24, 13, 3); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, WB.top-12); ctx.lineTo(cx, 356);
+  ctx.quadraticCurveTo(cx, 343, cx-14, 343); ctx.lineTo(NOZ.x+2, NOZ.y); ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = '#fff'; ctx.beginPath(); rr(cx-20, 440, 40, 22, 3); ctx.fill();
+  text('DI H₂O', cx, 456, 'bold 11px system-ui, sans-serif', '#1e3a8a');
+}
+
+function drawBeakerBack(){
+  const b = S.beaker;
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fillRect(BK.x, BK.top, BK.w, BK.bottom-BK.top);
+  const vis = Math.max(b.vis, b.rinseVis);
+  if (vis > 0.05){
+    const surf = BK.inner - vis*BK.pxPerML;
+    ctx.fillStyle = 'rgba(147,197,253,0.38)';
+    ctx.fillRect(BK.x+3, surf, BK.w-6, BK.inner-surf+3);
+    ctx.fillStyle = 'rgba(96,165,250,0.55)';
+    ctx.fillRect(BK.x+3, surf, BK.w-6, 2);
+  }
+  // dried residue in an unrinsed, empty beaker
+  for (const d of b.resDots){
+    ctx.globalAlpha = 0.7; ctx.fillStyle = IONS[d.ion].color;
+    ctx.beginPath(); ctx.arc(d.x, d.y, IONS[d.ion].r*0.65, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // ions
+  const fade = b.vol > 0 ? Math.min(1, b.vis/b.vol) : 1;
+  ctx.globalAlpha = fade;
+  for (const g of b.groups) for (const d of g.dots){
+    const ion = IONS[d.ion];
+    ctx.fillStyle = ion.color;
+    ctx.beginPath(); ctx.arc(d.x, d.y, ion.r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBeakerFront(){
+  ctx.strokeStyle = 'rgba(71,85,105,0.9)'; ctx.lineWidth = 3;
+  beakerOutline(BK.x, BK.top, BK.w, BK.bottom); ctx.stroke();
+  // gloss
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(BK.x+BK.w-28, BK.top+14, 9, BK.bottom-BK.top-34);
+  // graduations
+  ctx.strokeStyle = 'rgba(51,65,85,0.8)'; ctx.lineWidth = 1.3;
+  for (let ml=5; ml<=50; ml+=5){
+    const y = BK.inner - ml*BK.pxPerML, long = ml%10===0;
+    ctx.beginPath(); ctx.moveTo(BK.x+10, y); ctx.lineTo(BK.x+(long?36:24), y); ctx.stroke();
+    if (long) text(ml===50 ? '50 mL' : String(ml), BK.x+40, y+4, '11px system-ui, sans-serif', 'rgba(30,41,59,0.85)', 'left');
+  }
+}
+
+function drawDropper(){
+  const d = S.dropper;
+  if (d){
+    ctx.save(); ctx.globalAlpha = d.a;
+    const x = DROP_X, tip = d.y;
+    ctx.fillStyle = 'rgba(226,232,240,0.95)'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x-5, tip-60); ctx.lineTo(x+5, tip-60); ctx.lineTo(x+2, tip); ctx.lineTo(x-2, tip); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = SUBS[d.sub].color; ctx.globalAlpha = d.a*0.5;
+    ctx.fillRect(x-3, tip-30, 6, 28);
+    ctx.globalAlpha = d.a;
+    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.ellipse(x, tip-72, 8, 15, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  const f = S.fallDrop;
+  if (f){
+    ctx.fillStyle = 'rgba(191,219,254,0.95)'; ctx.strokeStyle = SUBS[f.sub].color; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(f.x, f.y-8); ctx.quadraticCurveTo(f.x+5, f.y, f.x, f.y+4); ctx.quadraticCurveTo(f.x-5, f.y, f.x, f.y-8); ctx.fill(); ctx.stroke();
+  }
+  const sp = S.splash;
+  if (sp){
+    ctx.strokeStyle = `rgba(59,130,246,${0.8*(1-sp.t)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.ellipse(sp.x, sp.y+1, 4+22*sp.t, 2+4*sp.t, 0, 0, Math.PI*2); ctx.stroke();
+  }
+}
+
+function drawProbe(now){
+  const p = S.probe, x = p.x, tip = p.tip, top = tip - PROBE_L, w = 18, hy = tip - 24;
+  // cable
+  ctx.strokeStyle = '#1f2937'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(232, 390);
+  ctx.bezierCurveTo(275, 390, x, top-110, x, top-12); ctx.stroke();
+  ctx.lineCap = 'butt';
+  // contamination glow
+  if (p.glow > 0.01){
+    const c = SUBS[p.glowSub].color;
+    const pulse = 0.8 + 0.2*Math.sin(now/220);
+    ctx.save(); ctx.globalAlpha = p.glow*pulse;
+    const rg = ctx.createRadialGradient(x, hy, 4, x, hy, 52);
+    rg.addColorStop(0, c); rg.addColorStop(0.45, c + '99'); rg.addColorStop(1, c + '00');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.ellipse(x, hy, 40, 58, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  // strain relief
+  ctx.fillStyle = '#111827'; ctx.beginPath(); rr(x-5, top-14, 10, 18, 3); ctx.fill();
+  // wand body with oval window
+  const g = ctx.createLinearGradient(x-w/2, 0, x+w/2, 0);
+  g.addColorStop(0,'#111'); g.addColorStop(0.4,'#3a3a3a'); g.addColorStop(1,'#0a0a0a');
+  ctx.fillStyle = g;
+  ctx.beginPath(); rr(x-w/2, top, w, PROBE_L, 6);
+  ctx.moveTo(x+5, hy); ctx.ellipse(x, hy, 5, 12, 0, 0, Math.PI*2);
+  ctx.fill('evenodd');
+  // metal electrode inside the window
+  const mg = ctx.createLinearGradient(x-2, 0, x+2, 0);
+  mg.addColorStop(0,'#9ca3af'); mg.addColorStop(0.5,'#f8fafc'); mg.addColorStop(1,'#6b7280');
+  ctx.fillStyle = mg; ctx.fillRect(x-1.8, hy-9, 3.6, 18);
+  // label
+  ctx.save(); ctx.translate(x+4, top+48); ctx.rotate(-Math.PI/2);
+  text('CONDUCTIVITY', 0, 0, 'bold 8px system-ui, sans-serif', '#cbd5e1');
+  ctx.restore();
+}
+
+function drawStream(now){
+  const s = S.stream; if (!s) return;
+  const to = s.to;
+  const cx = (NOZ.x + to.x)/2, cy = Math.min(NOZ.y, to.y) - (Math.abs(NOZ.x-to.x) > 150 ? 260 : 50);
+  ctx.save(); ctx.globalAlpha = s.a;
+  ctx.strokeStyle = 'rgba(59,130,246,0.75)'; ctx.lineWidth = 3;
+  ctx.setLineDash([10,6]); ctx.lineDashOffset = -now/25;
+  ctx.beginPath(); ctx.moveTo(NOZ.x, NOZ.y); ctx.quadraticCurveTo(cx, cy, to.x, to.y); ctx.stroke();
+  ctx.restore();
+}
+
+function draw(now){
+  ctx.setTransform(cv.width/W, 0, 0, cv.height/H, 0, 0);
+  drawBackground();
+  drawShelfAndBottles(now);
+  drawMeter();
+  drawHolder();
+  drawRinseBeaker();
+  drawWashBottle();
+  const b = S.beaker;
+  ctx.save();
+  ctx.translate(BK.cx, BK.bottom); ctx.rotate(b.tilt); ctx.translate(-BK.cx, -BK.bottom);
+  drawBeakerBack();
+  ctx.restore();
+  drawDropper();
+  drawProbe(now);
+  ctx.save();
+  ctx.translate(BK.cx, BK.bottom); ctx.rotate(b.tilt); ctx.translate(-BK.cx, -BK.bottom);
+  drawBeakerFront();
+  ctx.restore();
+  drawRinseBeakerFront();
+  drawStream(now);
+}
+
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  update(dt); draw(now);
+  requestAnimationFrame(frame);
+}
+renderUI();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
