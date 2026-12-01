@@ -159,7 +159,7 @@ let progress={};try{progress=JSON.parse(localStorage.getItem('bondpractice-v1')|
 function saveProgress(){try{localStorage.setItem('bondpractice-v1',JSON.stringify(progress));}catch(e){}}
 
 /* ---------- geometry ---------- */
-function apos(i,p){const f=(p===1&&C.ionic)?0.78:1;return {x:PC[p].x+C.atoms[i].x*f,y:PC[p].y+C.atoms[i].y};}
+function apos(i,p){const f=p===1?(C.ionic?0.78:0.52):1,fy=p===1&&!C.ionic?0.5:1;return {x:PC[p].x+C.atoms[i].x*f,y:PC[p].y+C.atoms[i].y*fy};}
 function hw(i){return measure(C.atoms[i].el)/2;}
 function slot(i,s,k,n,p){const a=apos(i,p),w=hw(i),o=n===1?0:(k?8:-8);
  switch(s){case'T':return{x:a.x+o,y:a.y-TOPD};case'B':return{x:a.x+o,y:a.y+TOPD};case'R':return{x:a.x+w+9,y:a.y+o};default:return{x:a.x-w-9,y:a.y+o};}}
@@ -474,8 +474,9 @@ function render(){
  if(showRight){const gR=mk('g',{},svg);
   C.atoms.forEach((a,i)=>drawAtom(gR,i,1));
   if(!C.ionic){C.edges.forEach(([a,b],e)=>{const n=S.bonds[e];const pa=apos(a,1),pb=apos(b,1),dx=pb.x-pa.x,dy=pb.y-pa.y,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,px=-uy,py=ux;
-    const hz=Math.abs(ux)>0.5,ra=hz?hw(a)+6:21,rb=hz?hw(b)+6:21;const offs=n===1?[0]:n===2?[-5,5]:n===3?[-9,0,9]:[];
-    for(const o of offs)mk('line',{x1:pa.x+ux*ra+px*o,y1:pa.y+uy*ra+py*o+(hz?-1:0),x2:pb.x-ux*rb+px*o,y2:pb.y-uy*rb+py*o+(hz?-1:0),stroke:'#111','stroke-width':3},gR);});}
+    const hz=Math.abs(ux)>0.5,ra=hz?hw(a)+6:19,rb=hz?hw(b)+6:19;const offs=n===1?[0]:n===2?[-5,5]:n===3?[-9,0,9]:[];
+    const sx=pa.x+ux*ra,sy=pa.y+uy*ra,ex=pb.x-ux*rb,ey=pb.y-uy*rb,mx=(sx+ex)/2,my=(sy+ey)/2,half=Math.min(14,Math.hypot(ex-sx,ey-sy)/2);
+    for(const o of offs)mk('line',{x1:mx-ux*half+px*o,y1:my-uy*half+py*o+(hz?-1:0),x2:mx+ux*half+px*o,y2:my+uy*half+py*o+(hz?-1:0),stroke:'#111','stroke-width':3},gR);});}
   C.atoms.forEach((a,i)=>drawSideDots(gR,i,S.lp[i],1));
   if(C.ionic){C.atoms.forEach((a,i)=>{const b=bracketX(i),br=S.br[i];
     if(br.o)mk('path',{d:`M${b.xl+8},${b.y1} H${b.xl} V${b.y2} H${b.xl+8}`,fill:'none',stroke:'#111','stroke-width':2.2},gR);
@@ -584,7 +585,7 @@ window.addEventListener('resize',()=>{render();});
 
 /* ---------- hints ---------- */
 const HFONT='Arial, Helvetica, sans-serif';
-function hsvg(w,h,inner){return `<svg viewBox="0 0 ${w} ${h}" xmlns="${SV}" font-family="${HFONT}" style="width:100%;max-height:${Math.min(330,h*1.15)}px;display:block;margin:6px auto 0"><defs><marker id="hah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>${inner}</svg>`;}
+function hsvg(w,h,inner){return `<svg viewBox="0 0 ${w} ${h}" xmlns="${SV}" font-family="${HFONT}" style="width:100%;max-height:${Math.min(330,h*1.8)}px;display:block;margin:6px auto 0"><defs><marker id="hah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>${inner}</svg>`;}
 function cw(sym,fs){let w=0;for(const ch of sym)w+=(/[A-Z]/.test(ch)?0.68:0.5)*fs;return w;}
 function hPos(x,y,sym,s,k,n,fs){const h=cw(sym,fs)/2,o=n===1?0:(k?6:-6),td=fs*0.64;
  return s==='T'?{x:x+o,y:y-td}:s==='B'?{x:x+o,y:y+td}:s==='R'?{x:x+h+7,y:y+o}:{x:x-h-7,y:y+o};}
