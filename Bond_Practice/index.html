@@ -621,7 +621,7 @@ function hintList(k){
      <rect x="8" y="56" width="70" height="30" rx="6" fill="#d6e6fb"/>${hTxt(43,76,'Nonmetal',13,'#111','middle',true)}${hTxt(90,76,'+',16,'#111')}<rect x="102" y="56" width="80" height="30" rx="6" fill="#d6e6fb"/>${hTxt(142,76,'Nonmetal',13,'#111','middle',true)}${hTxt(200,76,'→',16,'#111')}${hTxt(250,76,'Covalent',15,BLUE,'middle',true)}`)},
   {t:`Here’s where ${both} ${C.els.length>1?'are':'is'} on the periodic table. Which side of the staircase is each one on?`,svg:ptable(C.els)}];}
  if(k==='dots'){
-  const grp=[1,2,13,14,15,16,17,18];let strip='';grp.forEach((g,j)=>{const x=10+j*36;strip+=`<rect x="${x}" y="22" width="32" height="26" rx="4" fill="${j<2?'#fbe3cf':'#d6e6fb'}"/>`+hTxt(x+16,40,String(g),13,'#111','middle',true)+hTxt(x+16,70,String(j+1),15,BLUE,'middle',true);});
+  const grp=[1,2,3,4,5,6,7,8];let strip='';grp.forEach((g,j)=>{const x=10+j*36;strip+=`<rect x="${x}" y="22" width="32" height="26" rx="4" fill="${j<2?'#fbe3cf':'#d6e6fb'}"/>`+hTxt(x+16,40,String(g),13,'#111','middle',true)+hTxt(x+16,70,String(j+1),15,BLUE,'middle',true);});
   strip=hTxt(10,15,'Group',11,'#555','start')+strip+hTxt(10,88,'Valence electrons',11,BLUE,'start');
   let num='';const fs=40,x=90,y=78;num+=`<text x="${x}" y="${y+fs*0.36}" font-size="${fs}" text-anchor="middle" fill="#111">X</text>`;
   const order=['T','R','B','L','T','R','B','L'];order.forEach((s,j)=>{const n=2,kk=j<4?0:1;const p=hPos(x,y,'X',s,kk,n,fs);const q={x:p.x+(s==='T'||s==='B'?(kk?5:-5):(s==='R'?6:-6)),y:p.y+(s==='T'?-6:s==='B'?6:(kk?5:-5))};
