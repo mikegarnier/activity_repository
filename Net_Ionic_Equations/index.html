@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Precipitation &amp; Net Ionic Equations — Simulation</title>
+<style>
+  :root{
+    --ink:#1e293b; --muted:#64748b; --bg:#eef2f6; --panel:#fff; --line:#d5dde6;
+    --accent:#2563eb; --ok:#15803d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:6px 18px;background:#1e293b;color:#fff;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0}
+  header span{color:#cbd5e1;font-size:14px}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 500px;gap:10px;padding:8px 10px;max-width:1600px;margin:0 auto}
+  @media (max-width:1050px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  #scene{display:block;width:min(100%, max(520px, calc((100vh - 140px) * 900 / 520)));aspect-ratio:900/520;margin:0 auto;border-radius:8px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:15px;margin:8px 2px 0}
+  .legend b{font-weight:600}
+  .dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:5px;border:1px solid rgba(0,0,0,.35)}
+
+  button{font:inherit;font-size:15px;padding:8px 12px;border-radius:7px;border:1px solid #94a3b8;background:#fff;color:var(--ink);cursor:pointer}
+  button:hover:not(:disabled){background:#f1f5f9}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  button.go:hover:not(:disabled){background:#1d4ed8}
+  button.check{background:#15803d;border-color:#15803d;color:#fff;font-weight:700}
+  button.check:hover:not(:disabled){background:#166534}
+  button.showme{background:#fffbeb;border-color:#f59e0b;color:#92400e;font-weight:600}
+  button.showme:hover:not(:disabled){background:#fef3c7}
+  button.pulse{animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.0)}50%{box-shadow:0 0 0 5px rgba(245,158,11,.45)}}
+  button.small{font-size:13px;padding:5px 9px}
+
+  .ptop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .ptop h2{font-size:17px;margin:0;margin-right:auto}
+  .ptop label{font-size:13px;color:#334155;display:flex;align-items:center;gap:4px}
+  #steps{list-style:none;margin:0;padding:0}
+  .step{border:1px solid var(--line);border-radius:8px;margin-bottom:5px;background:#f8fafc}
+  .step .sh{display:flex;gap:9px;align-items:center;padding:5px 10px;font-weight:700;font-size:15px;flex-wrap:wrap}
+  .step .sh .inl{font-weight:400;font-size:13.5px;color:#475569}
+  .badge{width:24px;height:24px;border-radius:50%;background:#94a3b8;color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+  .step.done .badge{background:var(--ok)}
+  .step.cur{border:2px solid var(--accent);background:#fff}
+  .step.cur .badge{background:var(--accent)}
+  .step.todo{opacity:.5}
+  .step .sum{padding:0 10px 7px 43px;font-size:14px;color:#334155;line-height:1.45}
+  .step .sb{padding:0 10px 9px 12px;font-size:15px;line-height:1.45}
+  .sb p{margin:0 0 8px}
+  .row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 8px}
+  .chip{font-size:17px;padding:6px 12px;border-radius:20px;display:flex;align-items:center;gap:6px}
+  .chip.on{outline:3px solid #facc15;outline-offset:1px;font-weight:700;background:#fefce8}
+
+  .eq{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px;font-size:20px;padding:8px 4px;background:#f8fafc;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+  .eq .sp{white-space:nowrap}
+  .eq .st{font-size:12px;color:var(--muted);margin-left:1px}
+  .eq .op{font-weight:700;color:#475569;padding:0 2px}
+  .eq input{width:1.9em;height:2em;font:inherit;font-size:1.05em;font-weight:700;text-align:center;border:2px solid #94a3b8;border-radius:6px;color:var(--ink);background:#fff}
+  .eq input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.25)}
+  .eq input.good{border-color:#16a34a;background:#dcfce7}
+  .eq input.bad{border-color:#dc2626;background:#fee2e2}
+  .eq input.meh{border-color:#f59e0b;background:#fef3c7}
+  .eq input.shown{border-color:#f59e0b;background:#fffbeb;color:#92400e}
+  sub,sup{font-size:.68em;line-height:0}
+
+  .fb{margin-top:7px;font-size:14px;line-height:1.4;padding:6px 10px;border-radius:7px;border:1px solid}
+  .fb.ok{background:#f0fdf4;border-color:#86efac;color:#14532d}
+  .fb.warn{background:#fffbeb;border-color:#fcd34d;color:#713f12}
+  .fb.info{background:#eff6ff;border-color:#bfdbfe;color:#1e3a8a}
+  .fb b{color:inherit}
+  .fb .big{font-size:17px;font-weight:700}
+  table.tally{border-collapse:collapse;margin:4px 0 3px;font-size:14px;background:#fff}
+  table.tally th,table.tally td{border:1px solid #e2e8f0;padding:2px 8px;text-align:center}
+  table.tally th{background:#f1f5f9;font-weight:600;color:#475569;font-size:12.5px}
+  table.tally td:first-child{font-weight:700}
+  .yes{color:#15803d;font-weight:800}
+  .no{color:#dc2626;font-weight:800}
+
+  .foot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px;color:#334155}
+  .foot .stats{margin-right:auto}
+
+  #chartWrap{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;justify-content:center;z-index:10;padding:10px}
+  #chartWrap.open{display:flex}
+  #chartBox{background:#fff;border-radius:10px;padding:12px 14px;max-height:96vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  #chartBox h3{margin:0 0 6px;font-size:17px;display:flex;align-items:center;gap:10px}
+  #chartBox h3 button{margin-left:auto}
+  table.sol{border-collapse:collapse;font-size:13.5px}
+  table.sol th,table.sol td{border:1px solid #94a3b8;padding:3px 6px;text-align:center}
+  table.sol thead th{background:#cffafe;font-weight:700}
+  table.sol tbody th{background:#bfdbfe;text-align:left;white-space:nowrap}
+  table.sol td{font-weight:700;min-width:44px}
+  table.sol td.S{background:#f0fdf4;color:#166534}
+  table.sol td.I{background:#fee2e2;color:#991b1b}
+  table.sol td.x{background:#f1f5f9;color:#94a3b8;font-weight:500}
+  .chartnote{font-size:13px;color:#475569;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Precipitation Reactions &amp; Net Ionic Equations</h1>
+  <span>Make two solutions · mix them · find the precipitate · balance the net ionic equation</span>
+</header>
+
+<main>
+  <section class="card">
+    <canvas id="scene" aria-label="Two solution beakers and a reaction beaker on a lab bench"></canvas>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="card">
+    <div class="ptop">
+      <h2>Problem <span id="pnum">1</span></h2>
+      <label><input type="checkbox" id="cHard"> Skip 1-to-1 problems</label>
+      <button id="bNew" class="small">New problem</button>
+    </div>
+    <ol id="steps"></ol>
+    <div class="foot">
+      <span class="stats" id="stats"></span>
+      <button id="bChart" class="small">📋 Solubility chart</button>
+    </div>
+  </section>
+</main>
+
+<div id="chartWrap"><div id="chartBox"></div></div>
+
+<script>
+/* ===================== Adjustable settings ===================== */
+const CHARGE_STYLE = 'standard'; // 'standard' → Ca²⁺, PO₄³⁻     'sign-first' → Ca⁺², PO₄⁻³
+const SHOW_STATES  = true;       // show (aq) and (s) in equations
+const WATER_ML     = 100;        // water in each solution beaker (mL)
+const MAX_IONS     = 44;         // most ions drawn in the reaction beaker
+const MAX_PER_SOL  = 26;         // most ions drawn in one solution beaker
+const MAX_UNITS    = 6;          // most clumps (formula units) of precipitate drawn
+/* =============================================================== */
+
+/* ---------- ions ---------- */
+const CAT = {
+  Al:{sym:'Al',z:3,name:'aluminum'},   NH4:{sym:'NH4',z:1,name:'ammonium',poly:true},
+  Ba:{sym:'Ba',z:2,name:'barium'},     Ca:{sym:'Ca',z:2,name:'calcium'},
+  Cu:{sym:'Cu',z:2,name:'copper(II)'}, Fe:{sym:'Fe',z:3,name:'iron(III)'},
+  Pb:{sym:'Pb',z:2,name:'lead(II)'},   Li:{sym:'Li',z:1,name:'lithium'},
+  Mg:{sym:'Mg',z:2,name:'magnesium'},  Ni:{sym:'Ni',z:2,name:'nickel(II)'},
+  K:{sym:'K',z:1,name:'potassium'},    Ag:{sym:'Ag',z:1,name:'silver'},
+  Na:{sym:'Na',z:1,name:'sodium'},     Zn:{sym:'Zn',z:2,name:'zinc'},
+};
+const AN = {
+  Ac:{sym:'C2H3O2',z:1,name:'acetate',poly:true}, Br:{sym:'Br',z:1,name:'bromide'},
+  CO3:{sym:'CO3',z:2,name:'carbonate',poly:true}, Cl:{sym:'Cl',z:1,name:'chloride'},
+  CrO4:{sym:'CrO4',z:2,name:'chromate',poly:true}, OH:{sym:'OH',z:1,name:'hydroxide',poly:true},
+  I:{sym:'I',z:1,name:'iodide'},                   NO3:{sym:'NO3',z:1,name:'nitrate',poly:true},
+  PO4:{sym:'PO4',z:3,name:'phosphate',poly:true},  SO4:{sym:'SO4',z:2,name:'sulfate',poly:true},
+};
+for (const k in CAT) Object.assign(CAT[k], {key:k, sign:+1});
+for (const k in AN)  Object.assign(AN[k],  {key:k, sign:-1});
+
+/* Solubility, copied from the class chart (S soluble, I insoluble, ss slightly soluble,
+   ? unknown, DR decomposes/reacts). Only S and I combinations are ever used in problems. */
+const AN_ORDER = ['Ac','Br','CO3','Cl','CrO4','OH','I','NO3','PO4','SO4'];
+const SOL_ROWS = {
+  Al: 'S S ? S ? I S S I S',      NH4:'S S S S S ss S S S S',
+  Ba: 'S S I S I S S S I I',      Ca: 'S S I S S ss S S I ss',
+  Cu: 'S S I S I I DR S I S',     Fe: 'S S ? S I I S S I S',
+  Pb: 'S ss I ss I I ss S I I',   Li: 'S S ss S S S S S I S',
+  Mg: 'S S I S S I S S I S',      Ni: 'S S I S I I S S I S',
+  K:  'S S S S S S S S S S',      Ag: 'ss I I I I ? I S I ss',
+  Na: 'S S S S S S S S S S',      Zn: 'S S I S I I S S I S',
+};
+const SOL = {};
+for (const c in SOL_ROWS){ SOL[c] = {}; SOL_ROWS[c].split(' ').forEach((v,i) => SOL[c][AN_ORDER[i]] = v); }
+const sol = (c,a) => SOL[c][a];
+
+/* Every clean problem: Solution 1 and 2 soluble, exactly one insoluble combination after mixing */
+const GROUPS = {};
+for (const pc in SOL) for (const pa of AN_ORDER) if (sol(pc,pa) === 'I')
+  for (const sa of AN_ORDER) if (sa !== pa && sol(pc,sa) === 'S')
+    for (const sc in SOL) if (sc !== pc && sol(sc,pa) === 'S' && sol(sc,sa) === 'S')
+      (GROUPS[pc+'|'+pa] = GROUPS[pc+'|'+pa] || []).push({pc, pa, sc, sa});
+
+/* ---------- text helpers ---------- */
+const SUBD = '₀₁₂₃₄₅₆₇₈₉', SUPD = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const uSub = s => s.replace(/\d/g, d => SUBD[d]);
+const hSub = s => s.replace(/(\d+)/g, '<sub>$1</sub>');
+function chg(ion){
+  const s = ion.sign > 0 ? '+' : '−';
+  return CHARGE_STYLE === 'sign-first' ? s + ion.z : (ion.z === 1 ? '' : ion.z) + s;
+}
+const uSup = s => s.replace(/\d/g, d => SUPD[d]).replace('+','⁺').replace('−','⁻');
+const ionU = ion => uSub(ion.sym) + uSup(chg(ion));
+const ionH = ion => hSub(ion.sym) + '<sup>' + chg(ion) + '</sup>';
+const gcd = (a,b) => b ? gcd(b, a%b) : a;
+const lcm = (a,b) => a*b/gcd(a,b);
+function counts(c,a){ const l = lcm(c.z,a.z); return { nc:l/c.z, na:l/a.z }; }
+function part(ion, n, html){
+  let s = html ? hSub(ion.sym) : uSub(ion.sym);
+  if (n > 1){ if (ion.poly) s = '(' + s + ')'; s += html ? '<sub>'+n+'</sub>' : uSub(String(n)); }
+  return s;
+}
+function formula(c, a, html){ const {nc,na} = counts(c,a); return part(c,nc,html) + part(a,na,html); }
+const cname = (c,a) => c.name + ' ' + a.name;
+const st = s => SHOW_STATES ? `<span class="st">(${s})</span>` : '';
+const coefTxt = n => n > 1 ? n + ' ' : '';
+
+/* ---------- random helpers ---------- */
+const rand = (a,b) => a + Math.random()*(b-a);
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+const shuffle = arr => { for (let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; };
+const randn = () => { let u=0,v=0; while(!u) u=Math.random(); while(!v) v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+const lerp = (a,b,t) => a+(b-a)*t;
+const ease = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function tween(dur, fn){
+  return new Promise(res => {
+    const t0 = performance.now();
+    function step(now){
+      const t = Math.min(1,(now-t0)/dur);
+      fn(ease(t), t);
+      if (t < 1) requestAnimationFrame(step); else res();
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------- problem generator ---------- */
+const PALETTE = ['#2563eb','#f59e0b','#16a34a','#d946ef','#dc2626','#0891b2','#7c3aed','#a16207'];
+let lastType = null;
+function radius(ion){
+  if (ion.sym.length >= 5) return 16;
+  if (ion.poly) return 14;
+  return ion.sign > 0 ? 10.5 : 12.5;
+}
+function makeProblem(hardOnly){
+  let types = Object.keys(GROUPS);
+  if (hardOnly) types = types.filter(k => { const [c,a] = k.split('|'); const f = counts(CAT[c],AN[a]); return !(f.nc===1 && f.na===1); });
+  if (types.length > 1) types = types.filter(k => k !== lastType);
+  const type = pick(types); lastType = type;
+  const v = pick(GROUPS[type]);
+  const ions = { pc:CAT[v.pc], sc:CAT[v.sc], pa:AN[v.pa], sa:AN[v.sa] };
+  const cols = shuffle(PALETTE.slice());
+  ['pc','sc','pa','sa'].forEach((r,i) => ions[r] = { ...ions[r], role:r, color:cols[i], r:radius(ions[r]) });
+  const prod = counts(ions.pc, ions.pa);                 // a = cations, b = anions per formula unit
+  const f1 = counts(ions.pc, ions.sa), f2 = counts(ions.sc, ions.pa);
+  let N0 = 1; while ((N0*prod.nc) % f1.nc || (N0*prod.na) % f2.na) N0++;
+  const sizes = N => [ N*prod.nc/f1.nc*(f1.nc+f1.na), N*prod.na/f2.na*(f2.nc+f2.na) ];
+  let N = N0;
+  while (N+N0 <= MAX_UNITS){ const s = sizes(N+N0); if (s[0]+s[1] > MAX_IONS || s[0] > MAX_PER_SOL || s[1] > MAX_PER_SOL) break; N += N0; }
+  const sols = shuffle([
+    { cat:'pc', an:'sa', nc:f1.nc, na:f1.na, units:N*prod.nc/f1.nc },
+    { cat:'sc', an:'pa', nc:f2.nc, na:f2.na, units:N*prod.na/f2.na },
+  ]);
+  return { ions, a:prod.nc, b:prod.na, N, sols };
+}
+
+/* ---------- scene geometry (logical canvas units) ---------- */
+const W = 900, H = 520, BENCH = 470;
+const BK = {
+  A:{ cx:130, w:200, top:250, bottom:470, ppm:1.35 },
+  C:{ cx:450, w:270, top:200, bottom:470, ppm:1.0  },
+  B:{ cx:770, w:200, top:250, bottom:470, ppm:1.35 },
+};
+for (const k in BK){ BK[k].inner = BK[k].bottom - 6; BK[k].x = BK[k].cx - BK[k].w/2; }
+const BOAT_Y = 214;
+
+/* ---------- state ---------- */
+const S = {};
+let stats = { solo:0, helped:0, streak:0 };
+try { const s = JSON.parse(localStorage.getItem('precipLabStats')||'null'); if (s) stats = Object.assign(stats, s); } catch(e){}
+function saveStats(){ try { localStorage.setItem('precipLabStats', JSON.stringify(stats)); } catch(e){} }
+
+function resetScene(){
+  Object.assign(S, {
+    step:0, busy:false, dots:[],
+    vis:{ A:WATER_ML, B:WATER_ML, C:0 },
+    pose:{ A:{dx:0,dy:0,rot:0}, B:{dx:0,dy:0,rot:0}, C:{dx:0,dy:0,rot:0} },
+    boat:{ A:1, B:1 }, added:{ A:false, B:false }, dissolved:{ A:false, B:false }, poured:false,
+    stir:null, stream:null, splash:null, cloud:0, floor:null, pile:null,
+    pick:new Set(), pickTries:0, pickHelp:false, pickFb:null,
+    coef:['','',''], coefCls:['','',''], eqTries:0, eqHelp:false, eqFb:null, solved:false,
+  });
+}
+function newProblem(){
+  if (S.busy) return;
+  S.num = (S.num||0) + 1;
+  resetScene();
+  S.P = makeProblem(document.getElementById('cHard').checked);
+  buildLattice('A', S.P.sols[0]);
+  buildLattice('B', S.P.sols[1]);
+  renderLegend(); renderPanel();
+}
+
+function buildLattice(k, so){
+  const P = S.P, cat = P.ions[so.cat], an = P.ions[so.an];
+  const cats = Array(so.units*so.nc).fill(so.cat), ans = Array(so.units*so.na).fill(so.an);
+  const n = cats.length + ans.length;
+  const cols = Math.min(8, Math.ceil(Math.sqrt(n*1.6)));
+  const rows = Math.ceil(n/cols);
+  const sp = Math.max(cat.r, an.r)*2 - 1;
+  const x0 = BK[k].cx - (cols-1)*sp/2, yb = BOAT_Y - Math.max(cat.r,an.r) - 1;
+  // put cations and anions in a checkerboard as far as the counts allow
+  const cells = [];
+  for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) cells.push({r,c});
+  cells.sort((p,q) => p.r-q.r || p.c-q.c);
+  const placed = [];
+  let ci = 0, ai = 0;
+  for (const cell of cells){
+    if (ci + ai >= n) break;
+    const wantCat = (cell.r + cell.c) % 2 === 0;
+    let role;
+    if (wantCat && ci < cats.length) { role = so.cat; ci++; }
+    else if (!wantCat && ai < ans.length) { role = so.an; ai++; }
+    else if (ci < cats.length) { role = so.cat; ci++; }
+    else { role = so.an; ai++; }
+    placed.push({ role, x: x0 + cell.c*sp, y: yb - cell.r*sp });
+  }
+  // shift a short top row to the middle
+  for (const p of placed) S.dots.push({ role:p.role, where:k, mode:'fixed', x:p.x, y:p.y, vx:0, vy:0 });
+}
+
+/* ---------- geometry helpers ---------- */
+function toWorld(k, x, y){
+  const b = BK[k], p = S.pose[k];
+  const rx = x - b.cx, ry = y - b.bottom, c = Math.cos(p.rot), s = Math.sin(p.rot);
+  return { x: b.cx + p.dx + rx*c - ry*s, y: b.bottom + p.dy + rx*s + ry*c };
+}
+function surfY(k){ return BK[k].inner - S.vis[k]*BK[k].ppm; }
+function bounds(k, r){
+  const b = BK[k];
+  let bot = b.inner - 2 - r;
+  if (k === 'C' && S.floor != null) bot = Math.min(bot, S.floor - r);
+  return { x0:b.x + 6 + r, x1:b.x + b.w - 6 - r, top:surfY(k) + 3 + r, bot };
+}
+const ionOf = d => S.P.ions[d.role];
+
+/* ---------- actions ---------- */
+async function run(fn){
+  if (S.busy) return;
+  S.busy = true; renderPanel();
+  try { await fn(); } finally { S.busy = false; renderPanel(); }
+}
+
+function addSolid(k){
+  run(async () => {
+    const ds = S.dots.filter(d => d.where === k);
+    const lowest = Math.max(...ds.map(d => d.y + ionOf(d).r));
+    const drop = (BK[k].inner - 2) - lowest;
+    const y0 = ds.map(d => d.y);
+    const surf = surfY(k);
+    let splashed = false;
+    await tween(380, e => { S.boat[k] = 1-e; });
+    await tween(700, (e,t) => {
+      ds.forEach((d,i) => d.y = y0[i] + drop*t*t);
+      if (!splashed && Math.max(...ds.map(d=>d.y)) > surf){ splashed = true; S.splash = { k, t:0 }; tween(600, e2 => { if (S.splash) S.splash.t = e2; }).then(() => S.splash = null); }
+    });
+    S.added[k] = true;
+  });
+}
+
+function stirSolution(k){
+  run(async () => {
+    const ds = S.dots.filter(d => d.where === k);
+    const cx = BK[k].cx;
+    ds.forEach(d => {
+      const r = ionOf(d).r, B = bounds(k, r);
+      d.mode = 'anim'; d.sx = d.x; d.sy = d.y;
+      d.tx = rand(B.x0, B.x1); d.ty = rand(B.top, B.bot);
+      d.delay = Math.min(0.55, (Math.abs(d.x - cx)/90)*0.25 + (BK[k].inner - d.y)/120*0.3 + rand(0,0.12));
+    });
+    S.stir = { k, ph:0 };
+    await tween(2000, (e,t) => {
+      S.stir.ph = t*Math.PI*6;
+      ds.forEach(d => {
+        const p = ease(clamp((t - d.delay)/0.45, 0, 1));
+        d.x = lerp(d.sx, d.tx, p); d.y = lerp(d.sy, d.ty, p);
+      });
+    });
+    S.stir = null;
+    ds.forEach(d => { d.mode = 'free'; d.vx = rand(-30,30); d.vy = rand(-30,30); });
+    S.dissolved[k] = true;
+    S.step++;
+  });
+}
+
+async function pourInto(k){
+  const b = BK[k], C = BK.C, side = k === 'A' ? 1 : -1, p = S.pose[k];
+  const tdx = (C.cx - side*178) - b.cx, tdy = -262, trot = side*1.0;
+  await tween(800, e => { p.dx = tdx*e; p.dy = tdy*e; p.rot = trot*0.35*e; });
+  await tween(450, e => { p.rot = trot*(0.35 + 0.65*e); });
+  // pour
+  const lipL = { x: b.cx + side*(b.w/2 + 3), y: b.top - 2 };
+  const ds = S.dots.filter(d => d.where === k).sort((u,v) => side*(v.x - u.x));
+  const n = ds.length, v0 = S.vis.C;
+  const finalSurf = C.inner - (v0 + WATER_ML)*C.ppm;
+  ds.forEach((d,i) => d.launch = 0.05 + 0.6*i/Math.max(1,n-1));
+  S.stream = { k, a:0 };
+  await tween(1900, (e,t) => {
+    S.vis[k] = WATER_ML*(1 - clamp(t/0.85,0,1));
+    S.vis.C = v0 + WATER_ML*clamp(t/0.85,0,1);
+    S.stream.a = Math.min(1, t*8, (1-t)*8);
+    const lip = toWorld(k, lipL.x, lipL.y);
+    for (const d of ds){
+      if (d.where === k && t >= d.launch){
+        const w = toWorld(k, d.x, d.y), r = ionOf(d).r;
+        d.where = 'fly'; d.mode = 'anim'; d.sx = w.x; d.sy = w.y; d.ft0 = t;
+        d.cx = lip.x + side*10; d.cy = lip.y - 25;
+        d.tx = rand(C.x + 8 + r, C.x + C.w - 8 - r);
+        d.ty = rand(Math.max(finalSurf, C.inner - 105) + r + 4, C.inner - r - 3);
+      }
+      if (d.where === 'fly'){
+        const u = clamp((t - d.ft0)/0.3, 0, 1);
+        const q = u*u;
+        d.x = (1-q)*(1-q)*d.sx + 2*(1-q)*q*d.cx + q*q*d.tx;
+        d.y = (1-q)*(1-q)*d.sy + 2*(1-q)*q*d.cy + q*q*d.ty;
+        if (u >= 1){ d.where = 'C'; d.mode = 'free'; d.vx = rand(-30,30); d.vy = rand(-20,30); }
+      }
+    }
+  });
+  ds.forEach(d => { if (d.where !== 'C'){ d.where = 'C'; d.mode = 'free'; d.x = d.tx; d.y = d.ty; } });
+  S.stream = null; S.vis[k] = 0;
+  await tween(800, e => { p.dx = tdx*(1-e); p.dy = tdy*(1-e); p.rot = trot*(1-e); });
+}
+
+function mixSolutions(){
+  run(async () => {
+    await pourInto('A');
+    await pourInto('B');
+    S.poured = true;
+    S.step++;
+  });
+}
+
+function clusterLayout(){
+  const P = S.P, c = P.ions.pc, a = P.ions.pa, d = c.r + a.r - 1;
+  const offs = [];   // {role, x, y}
+  if (P.a === 1 && P.b === 1){ offs.push({role:'pc',x:-d/2,y:0},{role:'pa',x:d/2,y:0}); }
+  else if (P.a === 1 || P.b === 1){
+    const centerRole = P.a === 1 ? 'pc' : 'pa', ringRole = P.a === 1 ? 'pa' : 'pc';
+    const n = P.a === 1 ? P.b : P.a;
+    offs.push({role:centerRole,x:0,y:0});
+    for (let i=0;i<n;i++){
+      const ang = n === 2 ? (i ? 0 : Math.PI) : -Math.PI/2 + i*2*Math.PI/n;
+      offs.push({role:ringRole, x:d*Math.cos(ang), y:d*Math.sin(ang)});
+    }
+  } else {
+    const n = P.a + P.b, R = d/(2*Math.sin(Math.PI/n));
+    const order = []; let ci = P.a, ai = P.b;
+    for (let i=0;i<n;i++){ if ((i%2===0 && ci) || !ai){ order.push('pc'); ci--; } else { order.push('pa'); ai--; } }
+    order.forEach((role,i) => { const ang = -Math.PI/2 + i*2*Math.PI/n; offs.push({role, x:R*Math.cos(ang), y:R*Math.sin(ang)}); });
+  }
+  let hw = 0, hh = 0;
+  for (const o of offs){ const r = P.ions[o.role].r; hw = Math.max(hw, Math.abs(o.x)+r); hh = Math.max(hh, Math.abs(o.y)+r); }
+  return { offs, hw, hh };
+}
+
+async function precipitate(){
+  const P = S.P, C = BK.C;
+  const L = clusterLayout();
+  const cats = shuffle(S.dots.filter(d => d.role === 'pc'));
+  const ans  = shuffle(S.dots.filter(d => d.role === 'pa'));
+  const clusters = [];
+  for (let i=0;i<P.N;i++){
+    const members = L.offs.map(o => ({ d: o.role === 'pc' ? cats.pop() : ans.pop(), o }));
+    clusters.push({ members });
+  }
+  // pile slots on the bottom
+  const cw = 2*L.hw - 2, perRow = Math.max(1, Math.floor((C.w - 16)/cw));
+  const rows = Math.ceil(P.N/perRow);
+  let top = C.inner;
+  clusters.forEach((cl,i) => {
+    const row = Math.floor(i/perRow), inRow = Math.min(perRow, P.N - row*perRow), col = i - row*perRow;
+    cl.fx = C.cx + (col - (inRow-1)/2)*cw + rand(-3,3);
+    cl.fy = C.inner - 3 - L.hh - row*(2*L.hh - 10);
+    top = Math.min(top, cl.fy - L.hh);
+  });
+  // phase 1: ions find each other in the solution
+  const B = bounds('C', L.hw);
+  clusters.forEach(cl => {
+    let mx = 0, my = 0; cl.members.forEach(m => { mx += m.d.x; my += m.d.y; });
+    cl.mx = clamp(mx/cl.members.length, C.x + 8 + L.hw, C.x + C.w - 8 - L.hw);
+    cl.my = clamp(my/cl.members.length, surfY('C') + 6 + L.hh, C.inner - 40 - L.hh);
+    cl.members.forEach(m => { m.d.mode = 'anim'; m.sx = m.d.x; m.sy = m.d.y; });
+  });
+  S.pickedGlow = true;
+  await tween(1300, e => {
+    S.cloud = 0.38*e;
+    clusters.forEach(cl => cl.members.forEach(m => { m.d.x = lerp(m.sx, cl.mx + m.o.x, e); m.d.y = lerp(m.sy, cl.my + m.o.y, e); }));
+  });
+  await wait(250);
+  // phase 2: the solid sinks to the bottom
+  S.pile = { clusters, hw:L.hw, hh:L.hh, top };
+  await tween(1500, (e,t) => {
+    S.cloud = lerp(0.38, 0.06, t);
+    S.floor = lerp(C.inner, Math.max(top - 2, surfY('C') + 90), e);
+    clusters.forEach((cl,i) => {
+      const p = clamp(t*1.25 - i*0.04, 0, 1), q = p*p;
+      const x = lerp(cl.mx, cl.fx, ease(p)), y = lerp(cl.my, cl.fy, q);
+      cl.members.forEach(m => { m.d.x = x + m.o.x; m.d.y = y + m.o.y; });
+    });
+  });
+  clusters.forEach(cl => cl.members.forEach(m => m.d.mode = 'fixed'));
+  S.pickedGlow = false;
+}
+
+function checkPick(){
+  if (S.busy) return;
+  const P = S.P, sel = [...S.pick];
+  if (sel.length !== 2){ S.pickFb = { cls:'warn', html:'Pick <b>two</b> ions: one positive and one negative.' }; return renderPanel(); }
+  const [x, y] = sel.map(r => P.ions[r]);
+  S.pickTries++;
+  if (x.sign === y.sign){
+    S.pickFb = { cls:'warn', html:`${ionH(x)} and ${ionH(y)} are both <b>${x.sign>0?'positive':'negative'}</b> ions. Like charges repel. An ionic solid needs one <b>positive</b> ion and one <b>negative</b> ion.` };
+  } else {
+    const c = x.sign > 0 ? x : y, a = x.sign > 0 ? y : x;
+    if (c.role === 'pc' && a.role === 'pa') return pickCorrect(false);
+    const s = sol(c.key, a.key);
+    const fromSol = P.sols.findIndex(so => so.cat === c.role && so.an === a.role);
+    if (fromSol >= 0)
+      S.pickFb = { cls:'warn', html:`${ionH(c)} and ${ionH(a)} came from <b>Solution ${fromSol+1}</b>. They were already together in the water and stayed dissolved. ${cap(cname(c,a))} is <b>${s}</b> (soluble) on the chart. Try another pair.` };
+    else
+      S.pickFb = { cls:'warn', html:`Look up <b>${c.name}</b> and <b>${a.name}</b> on the solubility chart. ${cap(cname(c,a))}, ${formula(c,a,true)}, is <b>${s}</b> (soluble), so these ions stay dissolved. Try another pair.` };
+  }
+  renderPanel();
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+function pickCorrect(shown){
+  const P = S.P, c = P.ions.pc, a = P.ions.pa;
+  S.pick = new Set(['pc','pa']);
+  if (shown) S.pickHelp = true;
+  S.pickFb = { cls: shown ? 'info' : 'ok', html: (shown ? '' : '<span class="big">Correct!</span> ') +
+    `${cap(cname(c,a))}, ${formula(c,a,true)}, is <b>I</b> (insoluble) on the chart, so ${ionH(c)} and ${ionH(a)} lock together into a solid and sink.` };
+  run(async () => {
+    renderPanel();
+    await precipitate();
+    S.step++;
+    S.pickFb = null;
+  }).then(() => { const i = document.querySelector('.eq input'); if (i) i.focus(); });
+}
+
+function checkEq(){
+  if (S.busy || S.solved) return;
+  const P = S.P, c = P.ions.pc, an = P.ions.pa, prod = formula(c, an, true);
+  const raw = S.coef.map(v => v.trim());
+  if (raw.some(v => v !== '' && !/^\d+$/.test(v)) || raw.some(v => v === '0')){
+    S.eqFb = { cls:'warn', html:'Coefficients must be whole numbers, 1 or more. A blank counts as 1.' };
+    return renderPanel();
+  }
+  const [c1, c2, cp] = raw.map(v => v === '' ? 1 : Number(v));
+  S.eqTries++;
+  const catOK = c1 === P.a*cp, anOK = c2 === P.b*cp;
+  const q = c1*c.z - c2*an.z;
+  if (catOK && anOK){
+    if (cp === 1){
+      S.solved = true; S.coefCls = ['good','good','good'];
+      const solo = !S.eqHelp && !S.pickHelp;
+      if (solo){ stats.solo++; stats.streak++; } else { stats.helped++; stats.streak = 0; }
+      saveStats();
+      S.eqFb = { cls:'ok', html:`<span class="big">Balanced!</span> ${chargeLine(c1,c2)}${solo && S.eqTries === 1 ? '<br>First try! 🎯' : ''}` };
+    } else {
+      S.coefCls = ['meh','meh','meh'];
+      S.eqFb = { cls:'warn', html:`That is balanced, but not in <b>lowest whole numbers</b>. Every coefficient can be divided by ${cp}.` };
+    }
+    return renderPanel();
+  }
+  S.coefCls = [catOK ? 'good' : 'bad', anOK ? 'good' : 'bad', ''];
+  const mk = ok => ok ? '<span class="yes">✓</span>' : '<span class="no">✗</span>';
+  const rightC = cp === 1 ? P.a : `${cp} × ${P.a} = ${cp*P.a}`;
+  const rightA = cp === 1 ? P.b : `${cp} × ${P.b} = ${cp*P.b}`;
+  const sgn = n => n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0';
+  let h = `<table class="tally"><tr><th style="color:#b91c1c">Not yet</th><th>Left side</th><th>In the solid</th><th></th></tr>
+    <tr><td>${ionH(c)}</td><td>${c1}</td><td>${rightC}</td><td>${mk(catOK)}</td></tr>
+    <tr><td>${ionH(an)}</td><td>${c2}</td><td>${rightA}</td><td>${mk(anOK)}</td></tr>
+    <tr><td>Charge</td><td>${c1}(+${c.z}) + ${c2}(−${an.z}) = ${sgn(q)}</td><td>0</td><td>${mk(q===0)}</td></tr></table>`;
+  if (c1 === P.b*cp && c2 === P.a*cp && P.a !== P.b)
+    h += `It looks like the numbers got <b>switched</b>. The small number after ${hSub(c.sym)} in ${prod} tells how many ${ionH(c)} are in it.`;
+  else if (q === 0)
+    h += `Your charges cancel, but the coefficient in front of ${prod} multiplies <i>everything</i> in it. One ${prod} has ${P.a} ${ionH(c)} and ${P.b} ${ionH(an)}.`;
+  else
+    h += `The ions on the left add up to a charge of <b>${sgn(q)}</b>, but the solid is neutral (0). The positive and negative charges have to cancel.`;
+  if (S.eqTries >= 2)
+    h += `<br><b>Hint:</b> look at one clump of precipitate in the beaker and count the ions in it. Or read the subscripts in ${prod}.`;
+  S.eqFb = { cls:'warn', html:h };
+  renderPanel();
+}
+function chargeLine(c1, c2){
+  const P = S.P, c = P.ions.pc, an = P.ions.pa;
+  return `Charge check: ${c1}(+${c.z}) + ${c2}(−${an.z}) = 0 ✓`;
+}
+function showEq(){
+  if (S.busy || S.solved) return;
+  const P = S.P, c = P.ions.pc, an = P.ions.pa, prod = formula(c, an, true);
+  S.eqHelp = true; S.solved = true;
+  S.coef = [String(P.a), String(P.b), '1']; S.coefCls = ['shown','shown','shown'];
+  stats.helped++; stats.streak = 0; saveStats();
+  S.eqFb = { cls:'info', html:`One ${prod} contains <b>${P.a}</b> ${ionH(c)} and <b>${P.b}</b> ${ionH(an)} (look at the subscripts, or count the ions in one clump in the beaker). So it takes ${P.a} ${ionH(c)} + ${P.b} ${ionH(an)} to make 1 ${prod}.<br>${chargeLine(P.a, P.b)}<br>A coefficient of 1 is usually left blank.` };
+  renderPanel();
+}
+
+/* ---------- panel ---------- */
+const $ = id => document.getElementById(id);
+const TITLES = ['Make Solution 1','Make Solution 2','Mix the solutions','Which ions form the precipitate?','Write the net ionic equation'];
+
+function solTxt(i, html){
+  const so = S.P.sols[i], c = S.P.ions[so.cat], a = S.P.ions[so.an];
+  return { c, a, f: formula(c, a, html), name: cname(c, a), so };
+}
+function stepBody(i){
+  const P = S.P, b = S.busy ? 'disabled' : '';
+  if (i <= 1){
+    const k = i ? 'B' : 'A', s = solTxt(i, true);
+    return `<p>Dissolve <b>${s.name}</b>, ${s.f}, in ${WATER_ML} mL of water.</p>
+      <div class="row">
+        <button class="go" id="bAdd" ${S.added[k] || S.busy ? 'disabled' : ''}>⬇ Add ${s.f} to the water</button>
+        <button class="go" id="bStir" ${!S.added[k] || S.busy ? 'disabled' : ''}>🥄 Stir to dissolve</button>
+      </div>`;
+  }
+  if (i === 2)
+    return `<p>Pour Solution 1 and Solution 2 into the reaction beaker.</p>
+      <button class="go" id="bPour" ${b}>Pour both into the reaction beaker</button>`;
+  if (i === 3){
+    const order = ['pc','sc','pa','sa'].map(r => P.ions[r]);
+    const chips = order.map(ion => `<button class="chip ${S.pick.has(ion.role)?'on':''}" data-role="${ion.role}" ${b}>
+        <span class="dot" style="background:${ion.color}"></span><span>${ionH(ion)}</span></button>`).join('');
+    const fb = S.pickFb ? `<div class="fb ${S.pickFb.cls}">${S.pickFb.html}</div>` : '';
+    return `<p>All four ions are moving around together now. Use the solubility chart: which <b>two</b> ions make an <b>insoluble</b> compound and come out of the solution?</p>
+      <div class="chips">${chips}</div>
+      <div class="row"><button class="check" id="bPick" ${b}>Check</button>
+      <button class="showme ${S.pickTries >= 2 ? 'pulse' : ''}" id="bPickShow" ${b}>Show Me</button></div>${fb}`;
+  }
+  // i === 4: equation
+  const c = P.ions.pc, an = P.ions.pa, lock = S.solved || S.busy ? 'disabled' : '';
+  const inp = j => `<input class="${S.coefCls[j]}" data-i="${j}" inputmode="numeric" maxlength="2" autocomplete="off" value="${S.coef[j]}" ${lock} aria-label="coefficient">`;
+  const fb = S.eqFb ? `<div class="fb ${S.eqFb.cls}">${S.eqFb.html}</div>` : '';
+  return `<p>Type the coefficients. A blank counts as 1.</p>
+    <div class="eq">
+      ${inp(0)}<span class="sp">${ionH(c)}${st('aq')}</span><span class="op">+</span>
+      ${inp(1)}<span class="sp">${ionH(an)}${st('aq')}</span><span class="op">→</span>
+      ${inp(2)}<span class="sp">${formula(c,an,true)}${st('s')}</span>
+    </div>
+    <div class="row">${S.solved
+      ? `<button class="go" id="bNext">Next problem →</button>`
+      : `<button class="check" id="bEq" ${b}>Check</button><button class="showme ${S.eqTries >= 2 ? 'pulse' : ''}" id="bEqShow" ${b}>Show Me</button>`}</div>${fb}`;
+}
+function stepSummary(i){
+  const P = S.P;
+  if (i <= 1){
+    const s = solTxt(i, true);
+    return `${s.f}${st('s')} → ${coefTxt(s.so.nc)}${ionH(s.c)}${st('aq')} + ${coefTxt(s.so.na)}${ionH(s.a)}${st('aq')}`;
+  }
+  if (i === 2) return `Mixed: ${['pc','sc','pa','sa'].map(r => ionH(P.ions[r])).join(', ')}`;
+  if (i === 3){
+    const c = P.ions.pc, a = P.ions.pa, sc = P.ions.sc, sa = P.ions.sa;
+    if (S.step >= 4) return `${ionH(c)} + ${ionH(a)} → <b>${formula(c,a,true)}</b> (I) &nbsp;·&nbsp; <b>Spectators:</b> ${ionH(sc)}, ${ionH(sa)}`;
+    return `${ionH(c)} + ${ionH(a)} → <b>${formula(c,a,true)}</b>, ${cname(c,a)} (I = insoluble).<br>
+      <b>Spectator ions:</b> ${ionH(sc)} and ${ionH(sa)} stay dissolved (${cname(sc,sa)} is S), so they are left out of the net ionic equation.`;
+  }
+  return '';
+}
+function renderPanel(){
+  if (!S.P) return;
+  $('pnum').textContent = S.num;
+  let h = '';
+  let first = 0;
+  if (S.step >= 3){
+    h += `<li class="step done"><div class="sh">${[0,1,2].map(i => `<span class="badge">✓</span><span>${['Solution 1','Solution 2','Mixed'][i]}</span>`).join('<span style="width:8px"></span>')}</div></li>`;
+    first = 3;
+  }
+  for (let i=first;i<5;i++){
+    const cls = i < S.step ? 'done' : i === S.step ? 'cur' : 'todo';
+    h += `<li class="step ${cls}"><div class="sh"><span class="badge">${i < S.step ? '✓' : i+1}</span><span>${TITLES[i]}</span></div>`;
+    if (i < S.step && (S.step <= 3 || i === 3)) h += `<div class="sum">${stepSummary(i)}</div>`;
+    else if (i === S.step) h += `<div class="sb">${stepBody(i)}</div>`;
+    h += '</li>';
+  }
+  $('steps').innerHTML = h;
+  const k = S.step === 1 ? 'B' : 'A';
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  on('bAdd', () => addSolid(k));
+  on('bStir', () => stirSolution(k));
+  on('bPour', mixSolutions);
+  on('bPick', checkPick);
+  on('bPickShow', () => { if (!S.busy) pickCorrect(true); });
+  on('bEq', checkEq);
+  on('bEqShow', showEq);
+  on('bNext', newProblem);
+  document.querySelectorAll('.chip').forEach(el => el.onclick = () => {
+    if (S.busy) return;
+    const r = el.dataset.role;
+    if (S.pick.has(r)) S.pick.delete(r);
+    else { if (S.pick.size >= 2) S.pick.delete([...S.pick][0]); S.pick.add(r); }
+    S.pickFb = null; renderPanel();
+  });
+  document.querySelectorAll('.eq input').forEach(el => {
+    el.oninput = () => {
+      el.value = el.value.replace(/[^0-9]/g,'');
+      S.coef[+el.dataset.i] = el.value;
+      el.className = ''; S.coefCls[+el.dataset.i] = '';
+    };
+    el.onkeydown = e => { if (e.key === 'Enter') checkEq(); };
+  });
+  $('bNew').disabled = S.busy;
+  const eq = document.querySelector('.eq');
+  if (eq){ let fs = 20; eq.style.fontSize = fs + 'px'; while (eq.offsetHeight > 66 && fs > 14){ fs--; eq.style.fontSize = fs + 'px'; } }
+  const fbEl = document.querySelector('.step.cur .fb');
+  if (fbEl && fbEl.getBoundingClientRect().bottom > window.innerHeight) fbEl.scrollIntoView({block:'nearest', behavior:'smooth'});
+  $('stats').innerHTML = `Balanced on your own: <b>${stats.solo}</b> · With Show Me: <b>${stats.helped}</b>` +
+    (stats.streak >= 2 ? ` · Streak: <b>${stats.streak}</b> 🔥` : '');
+}
+function renderLegend(){
+  const P = S.P;
+  $('legend').innerHTML = '<b>Ions:</b>' + ['pc','sc','pa','sa'].sort(() => 0)
+    .map(r => P.ions[r]).sort((x,y) => y.sign - x.sign)
+    .map(ion => `<span><span class="dot" style="background:${ion.color}"></span>${ionH(ion)} ${ion.name}</span>`).join('');
+}
+
+/* ---------- solubility chart popup ---------- */
+function buildChart(){
+  const cats = Object.keys(CAT).sort((a,b) => CAT[a].name.localeCompare(CAT[b].name));
+  let h = `<h3>Solubility chart <button class="small" id="bCloseChart">Close ✕</button></h3>
+    <table class="sol"><thead><tr><th>Cation \\ Anion</th>${AN_ORDER.map(a => `<th title="${AN[a].name}">${ionH(AN[a])}<br><span style="font-weight:500;font-size:11.5px">${AN[a].name}</span></th>`).join('')}</tr></thead><tbody>`;
+  for (const c of cats){
+    h += `<tr><th>${ionH(CAT[c])} ${CAT[c].name}</th>`;
+    for (const a of AN_ORDER){ const v = sol(c,a); h += `<td class="${v==='S'||v==='I'?v:'x'}">${v}</td>`; }
+    h += '</tr>';
+  }
+  h += `</tbody></table><div class="chartnote"><b>S</b> = soluble (stays dissolved) · <b>I</b> = insoluble (forms a precipitate) · ss = slightly soluble · ? = unknown · DR = decomposes. Gray boxes are never used in this activity.</div>`;
+  $('chartBox').innerHTML = h;
+  $('bCloseChart').onclick = () => $('chartWrap').classList.remove('open');
+}
+$('bChart').onclick = () => { buildChart(); $('chartWrap').classList.add('open'); };
+$('chartWrap').onclick = e => { if (e.target.id === 'chartWrap') $('chartWrap').classList.remove('open'); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('chartWrap').classList.remove('open'); });
+$('bNew').onclick = newProblem;
+
+/* ---------- canvas ---------- */
+const cv = $('scene'), ctx = cv.getContext('2d');
+function resize(){
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth;
+  cv.width = Math.round(w*dpr); cv.height = Math.round(w*H/W*dpr);
+}
+window.addEventListener('resize', resize);
+resize();
+const baseT = () => ctx.setTransform(cv.width/W, 0, 0, cv.height/H, 0, 0);
+function applyPose(k){
+  const b = BK[k], p = S.pose[k];
+  ctx.translate(b.cx + p.dx, b.bottom + p.dy); ctx.rotate(p.rot); ctx.translate(-b.cx, -b.bottom);
+}
+function rr(x,y,w,h,r){
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function text(t,x,y,font,color,align){
+  ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align||'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(t,x,y);
+}
+function outlined(t,x,y,font,fill,stroke,lw){
+  ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.strokeText(t,x,y);
+  ctx.fillStyle = fill; ctx.fillText(t,x,y); ctx.textBaseline = 'alphabetic';
+}
+
+/* ---------- simulation update ---------- */
+function update(dt){
+  if (!S.P) return;
+  const K = 70, G = 3, cap = 55;
+  for (const d of S.dots){
+    if (d.mode !== 'free') continue;
+    const r = ionOf(d).r, B = bounds(d.where, r);
+    d.vx = d.vx*Math.exp(-G*dt) + randn()*K*Math.sqrt(dt);
+    d.vy = d.vy*Math.exp(-G*dt) + randn()*K*Math.sqrt(dt);
+    const sp = Math.hypot(d.vx, d.vy); if (sp > cap){ d.vx *= cap/sp; d.vy *= cap/sp; }
+    d.x += d.vx*dt; d.y += d.vy*dt;
+    const ps = S.pose[d.where];
+    if (ps && ps.rot !== 0 && S.vis[d.where] > 0.3){
+      const b = BK[d.where], sw = toWorld(d.where, b.cx, surfY(d.where)).y, wy = toWorld(d.where, d.x, d.y).y;
+      const need = (sw + r + 2) - wy;
+      if (need > 0){ d.x += Math.sin(ps.rot)*need*0.5; d.y += Math.cos(ps.rot)*need*0.5; }
+      d.y = Math.min(d.y, B.bot); d.x = clamp(d.x, B.x0, B.x1);
+      continue;
+    }
+    if (d.x < B.x0){ d.x = B.x0; d.vx = Math.abs(d.vx); }
+    if (d.x > B.x1){ d.x = B.x1; d.vx = -Math.abs(d.vx); }
+    if (B.bot > B.top){
+      if (d.y < B.top){ d.y = lerp(d.y, B.top, 0.2); d.vy = Math.abs(d.vy); }
+      if (d.y > B.bot){ d.y = lerp(d.y, B.bot, 0.3); d.vy = -Math.abs(d.vy); }
+    }
+  }
+}
+
+/* ---------- drawing ---------- */
+function pptColor(){
+  const c = S.P.ions.pc.key, a = S.P.ions.pa.key;
+  if (a === 'CrO4') return c === 'Ag' ? '#b45309' : '#facc15';
+  if (c === 'Cu') return '#38bdf8';
+  if (c === 'Fe') return '#c2410c';
+  if (c === 'Ni') return '#4ade80';
+  if (c === 'Ag' && a !== 'Cl') return '#fde68a';
+  return '#ffffff';
+}
+function drawBackground(){
+  const g = ctx.createLinearGradient(0,0,0,BENCH);
+  g.addColorStop(0,'#f8fafc'); g.addColorStop(1,'#e2e8f0');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,BENCH);
+  const w = ctx.createLinearGradient(0,BENCH,0,H);
+  w.addColorStop(0,'#475569'); w.addColorStop(0.12,'#334155'); w.addColorStop(1,'#1e293b');
+  ctx.fillStyle = w; ctx.fillRect(0,BENCH,W,H-BENCH);
+  ctx.fillStyle = '#64748b'; ctx.fillRect(0,BENCH,W,3);
+}
+function beakerPath(k){
+  const b = BK[k], x = b.x, w = b.w, top = b.top, bottom = b.bottom;
+  ctx.beginPath();
+  ctx.moveTo(x-7, top-3); ctx.lineTo(x, top+5); ctx.lineTo(x, bottom-8);
+  ctx.quadraticCurveTo(x, bottom, x+8, bottom); ctx.lineTo(x+w-8, bottom);
+  ctx.quadraticCurveTo(x+w, bottom, x+w, bottom-8); ctx.lineTo(x+w, top+5); ctx.lineTo(x+w+7, top-3);
+}
+function drawBeakerBack(k){
+  const b = BK[k];
+  ctx.save(); baseT(); applyPose(k);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fillRect(b.x, b.top, b.w, b.bottom-b.top);
+  if (S.vis[k] > 0.3){
+    ctx.beginPath(); rr(b.x+3, b.top, b.w-6, b.inner-b.top+3, 6); ctx.clip();
+    const sp = toWorld(k, b.cx, surfY(k));
+    baseT();
+    ctx.fillStyle = 'rgba(147,197,253,0.38)'; ctx.fillRect(0, sp.y, W, H);
+    if (k === 'C' && S.cloud > 0.005){ ctx.globalAlpha = S.cloud; ctx.fillStyle = pptColor(); ctx.fillRect(0, sp.y, W, H); ctx.globalAlpha = 1; }
+    ctx.fillStyle = 'rgba(96,165,250,0.6)'; ctx.fillRect(0, sp.y, W, 2);
+  }
+  ctx.restore();
+}
+function drawBeakerFront(k){
+  const b = BK[k];
+  ctx.save(); baseT(); applyPose(k);
+  ctx.strokeStyle = 'rgba(71,85,105,0.9)'; ctx.lineWidth = 3; beakerPath(k); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(b.x+b.w-26, b.top+14, 8, b.bottom-b.top-34);
+  ctx.strokeStyle = 'rgba(51,65,85,0.7)'; ctx.lineWidth = 1.2;
+  const step = k === 'C' ? 50 : 25, max = k === 'C' ? 250 : 150;
+  for (let ml=step; ml<=max; ml+=step){
+    const y = b.inner - ml*b.ppm; if (y < b.top+8) break;
+    const long = ml % (step*2) === 0;
+    ctx.beginPath(); ctx.moveTo(b.x+8, y); ctx.lineTo(b.x+(long?30:20), y); ctx.stroke();
+    if (long) text(String(ml), b.x+34, y+4, '11px system-ui, sans-serif', 'rgba(30,41,59,0.75)', 'left');
+  }
+  ctx.restore();
+}
+function drawIon(d){
+  const ion = ionOf(d), r = ion.r;
+  ctx.fillStyle = ion.color;
+  ctx.beginPath(); ctx.arc(d.x, d.y, r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 1; ctx.stroke();
+  const lab = uSub(ion.sym);
+  const fs = lab.length >= 5 ? 8 : lab.length >= 3 ? 9.5 : 10.5;
+  outlined(lab, d.x, d.y+0.5, `bold ${fs}px system-ui, sans-serif`, '#fff', 'rgba(15,23,42,0.75)', 2.4);
+  outlined(chg(ion), d.x + r*0.8, d.y - r*0.85, 'bold 9px system-ui, sans-serif', '#0f172a', 'rgba(255,255,255,0.95)', 3);
+}
+function drawDots(k){
+  ctx.save(); baseT(); applyPose(k);
+  const glow = S.step === 3 && !S.busy ? S.pick : (S.pickedGlow ? new Set(['pc','pa']) : null);
+  for (const d of S.dots.slice().sort((u,v) => (u.mode === 'fixed') - (v.mode === 'fixed'))){
+    if (d.where !== k) continue;
+    if (glow && glow.has(d.role)){
+      ctx.strokeStyle = 'rgba(250,204,21,0.95)'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(d.x, d.y, ionOf(d).r + 3, 0, Math.PI*2); ctx.stroke();
+    }
+    drawIon(d);
+  }
+  ctx.restore();
+}
+function drawPile(){
+  const p = S.pile; if (!p) return;
+  const xs = p.clusters.map(c => c.fx);
+  const x0 = Math.min(...xs) - p.hw - 4, x1 = Math.max(...xs) + p.hw + 4;
+  ctx.save(); baseT();
+  ctx.globalAlpha = 0.5; ctx.fillStyle = pptColor();
+  ctx.beginPath(); ctx.ellipse((x0+x1)/2, BK.C.inner - 2, (x1-x0)/2, 8, 0, Math.PI, 0); ctx.fill();
+  ctx.restore();
+}
+function drawBoat(k){
+  const a = S.boat[k]; if (a <= 0.01) return;
+  const cx = BK[k].cx, so = S.P.sols[k === 'A' ? 0 : 1], c = S.P.ions[so.cat], an = S.P.ions[so.an];
+  ctx.save(); baseT(); ctx.globalAlpha = a;
+  ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cx-82, BOAT_Y); ctx.lineTo(cx+82, BOAT_Y); ctx.lineTo(cx+66, BOAT_Y+12); ctx.lineTo(cx-66, BOAT_Y+12); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const ds = S.dots.filter(d => d.where === k);
+  const top = Math.min(...ds.map(d => d.y - ionOf(d).r));
+  text(formula(c, an, false) + '(s)', cx, top - 22, 'bold 16px system-ui, sans-serif', '#1e293b');
+  text(cname(c, an), cx, top - 7, '12px system-ui, sans-serif', '#475569');
+  ctx.restore();
+}
+function drawStir(){
+  const s = S.stir; if (!s) return;
+  const b = BK[s.k], x = b.cx + 55*Math.sin(s.ph);
+  ctx.save(); baseT();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(71,85,105,0.6)'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(x + 22, b.top - 45); ctx.lineTo(x - 8, b.inner - 14); ctx.stroke();
+  ctx.strokeStyle = 'rgba(226,232,240,0.95)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(x + 22, b.top - 45); ctx.lineTo(x - 8, b.inner - 14); ctx.stroke();
+  ctx.restore();
+}
+function drawSplash(){
+  const s = S.splash; if (!s) return;
+  const b = BK[s.k], y = surfY(s.k);
+  ctx.save(); baseT();
+  ctx.strokeStyle = `rgba(59,130,246,${0.8*(1-s.t)})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(b.cx, y+1, 20+60*s.t, 3+5*s.t, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+}
+function drawStream(now){
+  const s = S.stream; if (!s || s.a <= 0) return;
+  const b = BK[s.k], side = s.k === 'A' ? 1 : -1;
+  const lip = toWorld(s.k, b.cx + side*(b.w/2 + 5), b.top - 2);
+  const end = { x: lip.x + side*28, y: surfY('C') };
+  ctx.save(); baseT(); ctx.globalAlpha = s.a;
+  ctx.strokeStyle = 'rgba(96,165,250,0.6)'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(lip.x, lip.y); ctx.quadraticCurveTo(lip.x + side*30, lip.y, end.x, end.y); ctx.stroke();
+  ctx.strokeStyle = 'rgba(191,219,254,0.9)'; ctx.lineWidth = 2; ctx.setLineDash([8,6]); ctx.lineDashOffset = -now/20;
+  ctx.beginPath(); ctx.moveTo(lip.x, lip.y); ctx.quadraticCurveTo(lip.x + side*30, lip.y, end.x, end.y); ctx.stroke();
+  ctx.restore();
+}
+function drawFlying(){
+  ctx.save(); baseT();
+  for (const d of S.dots) if (d.where === 'fly') drawIon(d);
+  ctx.restore();
+}
+function drawLabels(){
+  ctx.save(); baseT();
+  const P = S.P;
+  ['A','B'].forEach((k,i) => {
+    const b = BK[k], so = P.sols[i];
+    text(`Solution ${i+1}`, b.cx, 491, 'bold 15px system-ui, sans-serif', '#f8fafc');
+    let sub = 'water';
+    if (S.poured) sub = '(empty)';
+    else if (S.dissolved[k]) sub = formula(P.ions[so.cat], P.ions[so.an], false) + '(aq)';
+    else if (S.added[k]) sub = 'not dissolved yet';
+    text(sub, b.cx, 510, '14px system-ui, sans-serif', '#cbd5e1');
+  });
+  text('Reaction beaker', BK.C.cx, 491, 'bold 15px system-ui, sans-serif', '#f8fafc');
+  let sub = S.vis.C > 0.5 ? 'mixed solution' : 'empty';
+  if (S.pile && S.step >= 4) sub = `precipitate: ${formula(P.ions.pc, P.ions.pa, false)}(s)`;
+  text(sub, BK.C.cx, 510, '14px system-ui, sans-serif', S.pile && S.step >= 4 ? '#fde68a' : '#cbd5e1');
+  ctx.restore();
+}
+function draw(now){
+  baseT();
+  drawBackground();
+  if (!S.P) return;
+  drawBoat('A'); drawBoat('B');
+  for (const k of ['C','A','B']){
+    drawBeakerBack(k);
+    if (k === 'C') drawPile();
+    drawDots(k);
+    drawBeakerFront(k);
+  }
+  drawStream(now);
+  drawFlying();
+  drawStir();
+  drawSplash();
+  drawLabels();
+}
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now;
+  update(dt); draw(now);
+  requestAnimationFrame(frame);
+}
+
+newProblem();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
