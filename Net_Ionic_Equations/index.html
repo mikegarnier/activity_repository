@@ -65,6 +65,9 @@
   .eq input.good{border-color:#16a34a;background:#dcfce7}
   .eq input.bad{border-color:#dc2626;background:#fee2e2}
   .eq input.meh{border-color:#f59e0b;background:#fef3c7}
+  .eq .prod{display:inline-flex;align-items:center}
+  .eq input.subin{width:1.5em;height:1.55em;font-size:.8em;padding:0;position:relative;top:.45em;margin:0 3px 0 1px;border-width:2px}
+  .eq .par.hide{display:none}
   .eq input.shown{border-color:#f59e0b;background:#fffbeb;color:#92400e}
   sub,sup{font-size:.68em;line-height:0}
 
@@ -280,7 +283,7 @@ function resetScene(){
     boat:{ A:1, B:1 }, added:{ A:false, B:false }, dissolved:{ A:false, B:false }, poured:false,
     stir:null, stream:null, splash:null, cloud:0, floor:null, pile:null,
     pick:new Set(), pickTries:0, pickHelp:false, pickFb:null,
-    coef:['','',''], coefCls:['','',''], eqTries:0, eqHelp:false, eqFb:null, solved:false,
+    coef:['','','','',''], coefCls:['','','','',''], eqTries:0, eqHelp:false, eqFb:null, solved:false,
   });
 }
 function newProblem(){
@@ -532,7 +535,7 @@ function pickCorrect(shown){
   S.pick = new Set(['pc','pa']);
   if (shown) S.pickHelp = true;
   S.pickFb = { cls: shown ? 'info' : 'ok', html: (shown ? '' : '<span class="big">Correct!</span> ') +
-    `${cap(cname(c,a))}, ${formula(c,a,true)}, is <b>I</b> (insoluble) on the chart, so ${ionH(c)} and ${ionH(a)} lock together into a solid and sink.` };
+    `${cap(cname(c,a))} is <b>I</b> (insoluble) on the chart, so ${ionH(c)} and ${ionH(a)} lock together into a solid and sink.` };
   run(async () => {
     renderPanel();
     await precipitate();
@@ -541,48 +544,79 @@ function pickCorrect(shown){
   }).then(() => { const i = document.querySelector('.eq input'); if (i) i.focus(); });
 }
 
+const sgn = n => n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0';
+const mk = ok => ok ? '<span class="yes">✓</span>' : '<span class="no">✗</span>';
 function checkEq(){
   if (S.busy || S.solved) return;
   const P = S.P, c = P.ions.pc, an = P.ions.pa, prod = formula(c, an, true);
   const raw = S.coef.map(v => v.trim());
   if (raw.some(v => v !== '' && !/^\d+$/.test(v)) || raw.some(v => v === '0')){
-    S.eqFb = { cls:'warn', html:'Coefficients must be whole numbers, 1 or more. A blank counts as 1.' };
+    S.eqFb = { cls:'warn', html:'Use whole numbers, 1 or more. A blank box counts as 1.' };
     return renderPanel();
   }
-  const [c1, c2, cp] = raw.map(v => v === '' ? 1 : Number(v));
+  // boxes: 0,1,2 = coefficients   3,4 = subscripts in the product
+  const [c1, c2, cp, s1, s2] = raw.map(v => v === '' ? 1 : Number(v));
   S.eqTries++;
+  const theirs = part(c, s1, true) + part(an, s2, true);
+
+  /* ----- 1. the formula of the solid ----- */
+  if (!(s1 === P.a && s2 === P.b)){
+    const fq = s1*c.z - s2*an.z;
+    let h;
+    if (fq === 0){
+      const g = gcd(s1, s2);
+      S.coefCls = ['','','','meh','meh'];
+      h = `The charges in ${theirs} cancel, but a formula always uses the <b>smallest</b> whole-number ratio. Both subscripts can be divided by ${g}.`;
+    } else {
+      S.coefCls = ['','','','bad','bad'];
+      h = `<table class="tally"><tr><th style="color:#b91c1c">Formula</th><th>How many</th><th>Charge</th></tr>
+        <tr><td>${ionH(c)}</td><td>${s1}</td><td>${s1} × (+${c.z}) = +${s1*c.z}</td></tr>
+        <tr><td>${ionH(an)}</td><td>${s2}</td><td>${s2} × (−${an.z}) = −${s2*an.z}</td></tr>
+        <tr><td>Total</td><td></td><td><b>${sgn(fq)}</b> ${mk(false)}</td></tr></table>
+        Your formula ${theirs} has a total charge of <b>${sgn(fq)}</b>, but a solid compound is neutral (0). Change the <b>subscripts</b> so the + and − charges cancel. Fix the formula first, then the coefficients.`;
+      if (S.eqTries >= 2){
+        const L = lcm(c.z, an.z);
+        h += c.z === an.z
+          ? `<br><b>Hint:</b> both ions have a charge of size ${c.z}, so one of each cancels.`
+          : `<br><b>Hint:</b> what is the smallest number that both ${c.z} and ${an.z} go into? You need that much + charge and that much − charge.`;
+      }
+    }
+    S.eqFb = { cls:'warn', html:h };
+    return renderPanel();
+  }
+
+  /* ----- 2. the coefficients ----- */
   const catOK = c1 === P.a*cp, anOK = c2 === P.b*cp;
   const q = c1*c.z - c2*an.z;
+  const oneNote = (raw[3] === '1' || raw[4] === '1') ? '<br>Tip: a subscript of 1 is never written. Leave it blank.' : '';
   if (catOK && anOK){
     if (cp === 1){
-      S.solved = true; S.coefCls = ['good','good','good'];
+      S.solved = true; S.coefCls = ['good','good','good','good','good'];
       const solo = !S.eqHelp && !S.pickHelp;
       if (solo){ stats.solo++; stats.streak++; } else { stats.helped++; stats.streak = 0; }
       saveStats();
-      S.eqFb = { cls:'ok', html:`<span class="big">Balanced!</span> ${chargeLine(c1,c2)}${solo && S.eqTries === 1 ? '<br>First try! 🎯' : ''}` };
+      S.eqFb = { cls:'ok', html:`<span class="big">Balanced!</span> ${prod} is neutral, and the ions on the left match the ions in the solid.<br>${chargeLine(c1,c2)}${solo && S.eqTries === 1 ? '<br>First try! 🎯' : ''}${oneNote}` };
     } else {
-      S.coefCls = ['meh','meh','meh'];
-      S.eqFb = { cls:'warn', html:`That is balanced, but not in <b>lowest whole numbers</b>. Every coefficient can be divided by ${cp}.` };
+      S.coefCls = ['meh','meh','meh','good','good'];
+      S.eqFb = { cls:'warn', html:`Your formula is right, and the equation is balanced, but not in <b>lowest whole numbers</b>. Every coefficient can be divided by ${cp}.` };
     }
     return renderPanel();
   }
-  S.coefCls = [catOK ? 'good' : 'bad', anOK ? 'good' : 'bad', ''];
-  const mk = ok => ok ? '<span class="yes">✓</span>' : '<span class="no">✗</span>';
+  S.coefCls = [catOK ? 'good' : 'bad', anOK ? 'good' : 'bad', '', 'good', 'good'];
   const rightC = cp === 1 ? P.a : `${cp} × ${P.a} = ${cp*P.a}`;
   const rightA = cp === 1 ? P.b : `${cp} × ${P.b} = ${cp*P.b}`;
-  const sgn = n => n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0';
-  let h = `<table class="tally"><tr><th style="color:#b91c1c">Not yet</th><th>Left side</th><th>In the solid</th><th></th></tr>
+  let h = `<b>The formula ${prod} is right ✓</b> Now count each ion on both sides of the arrow:
+    <table class="tally"><tr><th></th><th>Left side</th><th>In the solid</th><th></th></tr>
     <tr><td>${ionH(c)}</td><td>${c1}</td><td>${rightC}</td><td>${mk(catOK)}</td></tr>
-    <tr><td>${ionH(an)}</td><td>${c2}</td><td>${rightA}</td><td>${mk(anOK)}</td></tr>
-    <tr><td>Charge</td><td>${c1}(+${c.z}) + ${c2}(−${an.z}) = ${sgn(q)}</td><td>0</td><td>${mk(q===0)}</td></tr></table>`;
+    <tr><td>${ionH(an)}</td><td>${c2}</td><td>${rightA}</td><td>${mk(anOK)}</td></tr></table>`;
   if (c1 === P.b*cp && c2 === P.a*cp && P.a !== P.b)
-    h += `It looks like the numbers got <b>switched</b>. The small number after ${hSub(c.sym)} in ${prod} tells how many ${ionH(c)} are in it.`;
+    h += `It looks like the numbers got <b>switched</b>. How many ${ionH(c)} are in one ${prod}?`;
   else if (q === 0)
-    h += `Your charges cancel, but the coefficient in front of ${prod} multiplies <i>everything</i> in it. One ${prod} has ${P.a} ${ionH(c)} and ${P.b} ${ionH(an)}.`;
+    h += `The coefficient in front of ${prod} multiplies <i>everything</i> in it.`;
   else
-    h += `The ions on the left add up to a charge of <b>${sgn(q)}</b>, but the solid is neutral (0). The positive and negative charges have to cancel.`;
-  if (S.eqTries >= 2)
-    h += `<br><b>Hint:</b> look at one clump of precipitate in the beaker and count the ions in it. Or read the subscripts in ${prod}.`;
+    h += `The ions on the left add up to a charge of <b>${sgn(q)}</b>, but the solid is neutral (0).`;
+  if (S.eqTries >= 3)
+    h += `<br><b>Hint:</b> the subscripts in your formula tell you how many of each ion it takes.`;
   S.eqFb = { cls:'warn', html:h };
   renderPanel();
 }
@@ -592,11 +626,17 @@ function chargeLine(c1, c2){
 }
 function showEq(){
   if (S.busy || S.solved) return;
-  const P = S.P, c = P.ions.pc, an = P.ions.pa, prod = formula(c, an, true);
+  const P = S.P, c = P.ions.pc, an = P.ions.pa, prod = formula(c, an, true), L = lcm(c.z, an.z);
   S.eqHelp = true; S.solved = true;
-  S.coef = [String(P.a), String(P.b), '1']; S.coefCls = ['shown','shown','shown'];
+  const blank1 = n => n === 1 ? '' : String(n);
+  S.coef = [String(P.a), String(P.b), '1', blank1(P.a), blank1(P.b)];
+  S.coefCls = ['shown','shown','shown','shown','shown'];
   stats.helped++; stats.streak = 0; saveStats();
-  S.eqFb = { cls:'info', html:`One ${prod} contains <b>${P.a}</b> ${ionH(c)} and <b>${P.b}</b> ${ionH(an)} (look at the subscripts, or count the ions in one clump in the beaker). So it takes ${P.a} ${ionH(c)} + ${P.b} ${ionH(an)} to make 1 ${prod}.<br>${chargeLine(P.a, P.b)}<br>A coefficient of 1 is usually left blank.` };
+  const why = c.z === an.z
+    ? `${ionH(c)} is +${c.z} and ${ionH(an)} is −${an.z}, so one of each cancels: the formula is ${prod}.`
+    : `${ionH(c)} is +${c.z} and ${ionH(an)} is −${an.z}. The smallest number both go into is ${L}: ${P.a} × (+${c.z}) = +${L} and ${P.b} × (−${an.z}) = −${L}. So the formula is ${prod}.`;
+  S.eqFb = { cls:'info', html:`<b>Formula:</b> ${why} You can check it by counting one clump in the beaker.<br>
+    <b>Coefficients:</b> one ${prod} takes ${P.a} ${ionH(c)} and ${P.b} ${ionH(an)}, so that's what goes on the left. ${chargeLine(P.a, P.b)}` };
   renderPanel();
 }
 
@@ -633,13 +673,18 @@ function stepBody(i){
   }
   // i === 4: equation
   const c = P.ions.pc, an = P.ions.pa, lock = S.solved || S.busy ? 'disabled' : '';
-  const inp = j => `<input class="${S.coefCls[j]}" data-i="${j}" inputmode="numeric" maxlength="2" autocomplete="off" value="${S.coef[j]}" ${lock} aria-label="coefficient">`;
+  const inp = (j, cls) => `<input class="${cls||''} ${S.coefCls[j]}" data-i="${j}" inputmode="numeric" maxlength="2" autocomplete="off" value="${S.coef[j]}" ${lock} aria-label="${j < 3 ? 'coefficient' : 'subscript'}">`;
+  const piece = (ion, j) => {
+    const show = Number(S.coef[j]) > 1 ? '' : ' hide';
+    const sym = `<span>${hSub(ion.sym)}</span>`;
+    return ion.poly ? `<span class="par${show}" data-p="${j}">(</span>${sym}<span class="par${show}" data-p="${j}">)</span>${inp(j,'subin')}` : `${sym}${inp(j,'subin')}`;
+  };
   const fb = S.eqFb ? `<div class="fb ${S.eqFb.cls}">${S.eqFb.html}</div>` : '';
-  return `<p>Type the coefficients. A blank counts as 1.</p>
+  return `<p>Fill in the <b>subscripts</b> of the solid's formula and the <b>coefficients</b>. A blank box counts as 1.</p>
     <div class="eq">
       ${inp(0)}<span class="sp">${ionH(c)}${st('aq')}</span><span class="op">+</span>
       ${inp(1)}<span class="sp">${ionH(an)}${st('aq')}</span><span class="op">→</span>
-      ${inp(2)}<span class="sp">${formula(c,an,true)}${st('s')}</span>
+      ${inp(2)}<span class="sp prod">${piece(c,3)}${piece(an,4)}${st('s')}</span>
     </div>
     <div class="row">${S.solved
       ? `<button class="go" id="bNext">Next problem →</button>`
@@ -654,8 +699,8 @@ function stepSummary(i){
   if (i === 2) return `Mixed: ${['pc','sc','pa','sa'].map(r => ionH(P.ions[r])).join(', ')}`;
   if (i === 3){
     const c = P.ions.pc, a = P.ions.pa, sc = P.ions.sc, sa = P.ions.sa;
-    if (S.step >= 4) return `${ionH(c)} + ${ionH(a)} → <b>${formula(c,a,true)}</b> (I) &nbsp;·&nbsp; <b>Spectators:</b> ${ionH(sc)}, ${ionH(sa)}`;
-    return `${ionH(c)} + ${ionH(a)} → <b>${formula(c,a,true)}</b>, ${cname(c,a)} (I = insoluble).<br>
+    if (S.step >= 4) return `${ionH(c)} + ${ionH(a)} → <b>${cname(c,a)}</b> (I) &nbsp;·&nbsp; <b>Spectators:</b> ${ionH(sc)}, ${ionH(sa)}`;
+    return `${ionH(c)} + ${ionH(a)} → <b>${cname(c,a)}</b> (I = insoluble).<br>
       <b>Spectator ions:</b> ${ionH(sc)} and ${ionH(sa)} stay dissolved (${cname(sc,sa)} is S), so they are left out of the net ionic equation.`;
   }
   return '';
@@ -698,7 +743,8 @@ function renderPanel(){
     el.oninput = () => {
       el.value = el.value.replace(/[^0-9]/g,'');
       S.coef[+el.dataset.i] = el.value;
-      el.className = ''; S.coefCls[+el.dataset.i] = '';
+      el.classList.remove('good','bad','meh'); S.coefCls[+el.dataset.i] = '';
+      document.querySelectorAll(`.par[data-p="${el.dataset.i}"]`).forEach(x => x.classList.toggle('hide', !(Number(el.value) > 1)));
     };
     el.onkeydown = e => { if (e.key === 'Enter') checkEq(); };
   });
@@ -939,7 +985,7 @@ function drawLabels(){
   });
   text('Reaction beaker', BK.C.cx, 491, 'bold 15px system-ui, sans-serif', '#f8fafc');
   let sub = S.vis.C > 0.5 ? 'mixed solution' : 'empty';
-  if (S.pile && S.step >= 4) sub = `precipitate: ${formula(P.ions.pc, P.ions.pa, false)}(s)`;
+  if (S.pile && S.step >= 4) sub = S.solved ? `precipitate: ${formula(P.ions.pc, P.ions.pa, false)}(s)` : `precipitate: solid ${cname(P.ions.pc, P.ions.pa)}`;
   text(sub, BK.C.cx, 510, '14px system-ui, sans-serif', S.pile && S.step >= 4 ? '#fde68a' : '#cbd5e1');
   ctx.restore();
 }
