@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Balancing Chemical Equations</title>
+<meta name="claude:search" content="A click-through chemistry simulation for balancing chemical equations. Students change coefficients with up and down arrows, watch large colored molecule models in reactant and product boxes, and use bar graphs or balance scales to compare atom counts. Three intro reactions lead into three game levels of five equations each, with a list of completed equations to review.">
+<style>
+/* VOICE: friendly classroom lab tool, big and readable for 15-year-olds
+   IDEA: PhET-style balancing sim rebuilt as a step-by-step lesson
+   PICTURE: large outlined molecule models stacked in reactant/product boxes
+   COLOUR/TYPE: light blue intro, cream game, strong CPK atom colors; system sans
+   LAYOUT: fixed 1280x720 stage scaled to fit any screen, no scrolling */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1d3557;font-family:"Segoe UI",Roboto,Arial,sans-serif;color:#1a1a1a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center center;background:#dcebff;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage.game{background:#fff8de}
+header{height:56px;flex:none;background:#2f5da8;color:#fff;display:flex;align-items:center;padding:0 14px;gap:12px}
+header .title{font-weight:700;font-size:20px;white-space:nowrap}
+#steps{display:flex;gap:6px;margin-left:auto}
+.chip{border:2px solid rgba(255,255,255,.55);background:transparent;color:#fff;border-radius:20px;padding:6px 14px;font-size:15px;cursor:pointer;display:flex;align-items:center;gap:7px;font-family:inherit}
+.chip .n{background:rgba(255,255,255,.25);border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.chip.on{background:#fff;color:#2f5da8;border-color:#fff;font-weight:700}
+.chip.on .n{background:#2f5da8;color:#fff}
+.chip .sc{font-size:12px;background:#2e9e4f;color:#fff;border-radius:10px;padding:1px 7px}
+main{flex:1;position:relative;min-height:0}
+footer{height:64px;flex:none;background:#2f5da8;display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:#fff}
+.navbtn{font-family:inherit;font-size:19px;padding:10px 22px;border-radius:10px;border:none;background:#ffd84d;color:#222;font-weight:700;cursor:pointer;min-width:250px}
+.navbtn.back{background:#e8eefc}
+.invis{visibility:hidden}
+.where{font-size:16px;opacity:.9}
+button:focus-visible{outline:3px solid #ff7a00;outline-offset:2px}
+
+/* shared rows */
+.row{display:flex;justify-content:center;align-items:stretch}
+.side{width:480px;position:relative}
+.mid{width:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.box{background:#fff;border:2px solid #333;border-radius:6px;overflow:hidden}
+.box svg{display:block}
+.terms{display:flex;position:relative;height:100%}
+.term{display:flex;align-items:center;justify-content:center;gap:8px;height:100%}
+.plus{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:44px;font-weight:800}
+.formula{font-size:40px;white-space:nowrap}
+.formula sub,.eqt sub{font-size:.62em;vertical-align:-.25em;line-height:0}
+.spin{display:flex;flex-direction:column;align-items:center}
+.spin button{width:58px;height:30px;border:none;background:#34445e;color:#fff;font-size:17px;border-radius:8px;cursor:pointer;line-height:1;font-family:inherit}
+.spin button:hover:not(:disabled){background:#4b6390}
+.spin button:disabled{background:#c5ccd8;cursor:default}
+.num{width:58px;height:56px;border:2px solid #333;border-radius:10px;background:#fff;font-size:38px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:3px 0}
+.locked .num{background:#f1f1f1}
+svg text.bv{font:700 22px "Segoe UI",Arial,sans-serif;text-anchor:middle}
+svg text.bl{font:600 22px "Segoe UI",Arial,sans-serif}
+svg text.sl{font:700 20px "Segoe UI",Arial,sans-serif;text-anchor:middle}
+
+/* intro */
+.strip{height:50px;display:flex;align-items:center;gap:16px;padding:0 40px}
+.rxn{font-size:24px;font-weight:800;color:#1d3c78;white-space:nowrap}
+.hint{font-size:16px;color:#33415c;flex:1}
+.toolsel{display:flex;align-items:center;gap:4px;font-size:15px;font-weight:600}
+.tbtn,.small{font-family:inherit;font-size:15px;padding:7px 12px;border:2px solid #2f5da8;background:#fff;color:#2f5da8;border-radius:8px;cursor:pointer;font-weight:600}
+.tbtn.on{background:#2f5da8;color:#fff}
+.small{border-color:#c0392b;color:#c0392b}
+.trow{height:156px}
+.sign{font-size:64px;font-weight:900;line-height:1}
+.sign.ok{color:#1e9e48}.sign.no{color:#d23a2a}
+.legend{display:flex;gap:22px;align-items:center;justify-content:center;font-size:20px;font-weight:600}
+.legend span{display:flex;align-items:center;gap:6px}
+.brow{height:236px;margin-top:6px}
+.erow{height:132px;margin-top:4px}
+
+/* game */
+.ghead{height:50px;display:flex;align-items:center;gap:18px;padding:0 16px;background:#f3e3a6;border-bottom:2px solid #d8c47a;font-size:18px}
+.ghead b{font-size:21px}
+.gnav{display:flex;align-items:center;gap:8px;font-weight:700}
+.gnav button{font-family:inherit;width:42px;height:36px;font-size:17px;border-radius:8px;border:2px solid #34445e;background:#fff;cursor:pointer}
+.gnav button:disabled{opacity:.3;cursor:default}
+.gnav span{min-width:170px;text-align:center}
+.ghead .legend{font-size:17px;gap:14px;margin-left:auto}
+.so{font-family:inherit;font-size:15px;padding:7px 12px;border-radius:8px;border:2px solid #888;background:#fff;cursor:pointer}
+.so.armed{background:#c0392b;color:#fff;border-color:#c0392b}
+.gbody{display:flex;height:calc(100% - 50px)}
+.gleft{width:960px;padding-top:12px}
+.gleft .side{width:390px}
+.gleft .mid{width:170px;justify-content:flex-start;padding-top:20px}
+.gleft .brow{height:320px;margin-top:0}
+.gleft .erow{height:132px;margin-top:10px}
+.gleft .formula{font-size:31px}
+.gleft .term{gap:5px}
+.gbtn{font-family:inherit;font-size:20px;font-weight:700;padding:10px 18px;border-radius:10px;border:2px solid #222;background:#ffe14d;cursor:pointer}
+.gbtn.alt{background:#fff}
+.msg{font-size:16px;text-align:center;line-height:1.3;font-weight:600}
+.rv{font-size:16px;text-align:center;font-weight:700;color:#7a5b00;background:#ffeaa0;border-radius:8px;padding:6px 8px}
+.slist{width:305px;margin:12px 12px 12px 0;background:#fff;border:2px solid #d8c47a;border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:7px}
+.sh{font-size:18px;font-weight:800;color:#5c4600}
+.sitem{font-family:inherit;display:flex;align-items:center;gap:8px;text-align:left;border:2px solid #e6dcb5;background:#fffdf3;border-radius:8px;padding:7px 8px;min-height:62px;font-size:17px;color:#1a1a1a}
+button.sitem{cursor:pointer}
+button.sitem:hover{border-color:#b89a2a}
+.sitem.on{border-color:#2f5da8;background:#e9f0ff}
+.sitem.cur{border-style:dashed}
+.sitem.future{opacity:.45}
+.sn{flex:none;width:26px;height:26px;border-radius:50%;background:#5c4600;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.se{flex:1}
+.sp{flex:none;font-size:13px;font-weight:700;color:#1e7a3a;text-align:right;max-width:62px}
+.sp.shown{color:#a33}
+.muted{color:#888;font-style:italic}
+.stip{margin-top:auto;font-size:13px;color:#6b5a1e}
+.summary{padding:20px 40px}
+.summary .big{font-size:38px;font-weight:800;color:#1d3c78}
+.summary .score{font-size:24px;font-weight:700;margin:4px 0 14px}
+.sumlist{font-size:30px;line-height:1.75;margin:0 0 18px;padding-left:44px}
+.sumlist .pt{font-size:16px;font-weight:700;color:#1e7a3a;margin-left:14px}
+.sumlist .pt.shown{color:#a33}
+.sbtns{display:flex;gap:14px}
+</style>
+</head>
+<body>
+<svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="grads"></defs></svg>
+<div id="stage">
+  <header><div class="title">Balancing Chemical Equations</div><nav id="steps"></nav></header>
+  <main id="main"></main>
+  <footer id="foot"></footer>
+</div>
+<script>
+{
+/* ---------- elements & molecule shapes ---------- */
+const EL={
+  H:{c:'#ffffff',r:.62,n:'Hydrogen'},
+  C:{c:'#2b2b2b',r:1,n:'Carbon'},
+  N:{c:'#2a62ff',r:1,n:'Nitrogen'},
+  O:{c:'#ff2020',r:1,n:'Oxygen'},
+  F:{c:'#16c9b0',r:.95,n:'Fluorine'},
+  Cl:{c:'#2fb52f',r:1.18,n:'Chlorine'},
+  S:{c:'#ffd400',r:1.18,n:'Sulfur'},
+  P:{c:'#ff8a00',r:1.18,n:'Phosphorus'}
+};
+// [element, x, y] in units of atom radius; drawn in order listed
+const LAY={
+  C:[['C',0,0]],
+  H2:[['H',-.55,0],['H',.55,0]],
+  O2:[['O',-.8,0],['O',.8,0]],
+  N2:[['N',-.8,0],['N',.8,0]],
+  F2:[['F',-.78,0],['F',.78,0]],
+  Cl2:[['Cl',-.95,0],['Cl',.95,0]],
+  H2O:[['O',0,-.2],['H',-.95,.45],['H',.95,.45]],
+  H2O2:[['O',-.7,0],['O',.7,0],['H',-1.45,-.6],['H',1.45,.6]],
+  H2S:[['S',0,-.25],['H',-1.1,.5],['H',1.1,.5]],
+  NH3:[['H',0,-.95],['N',0,.1],['H',-.98,.55],['H',.98,.55]],
+  NF3:[['F',0,-1.15],['N',0,.1],['F',-1.18,.65],['F',1.18,.65]],
+  NCl3:[['Cl',0,-1.35],['N',0,.1],['Cl',-1.38,.72],['Cl',1.38,.72]],
+  CH4:[['C',0,0],['H',-.85,-.85],['H',.85,-.85],['H',-.85,.85],['H',.85,.85]],
+  CF4:[['C',0,0],['F',-1.05,-1.05],['F',1.05,-1.05],['F',-1.05,1.05],['F',1.05,1.05]],
+  CO:[['C',-.8,0],['O',.8,0]],
+  CO2:[['O',-1.6,0],['O',1.6,0],['C',0,0]],
+  CS2:[['S',-1.75,0],['S',1.75,0],['C',0,0]],
+  NO:[['N',-.8,0],['O',.8,0]],
+  NO2:[['N',0,-.3],['O',-1.15,.45],['O',1.15,.45]],
+  N2O:[['N',-1.6,0],['N',0,0],['O',1.6,0]],
+  SO2:[['S',0,-.3],['O',-1.3,.5],['O',1.3,.5]],
+  SO3:[['O',0,-1.4],['S',0,0],['O',-1.25,.75],['O',1.25,.75]],
+  HCl:[['Cl',.35,0],['H',-.95,0]],
+  HF:[['F',.3,0],['H',-.85,0]],
+  C2H4:[['C',-.75,0],['C',.75,0],['H',-1.45,-.8],['H',-1.45,.8],['H',1.45,-.8],['H',1.45,.8]],
+  C2H6:[['C',-.75,0],['C',.75,0],['H',-1.75,0],['H',-.95,-.95],['H',-.95,.95],['H',1.75,0],['H',.95,-.95],['H',.95,.95]],
+  C2H2:[['C',-.75,0],['C',.75,0],['H',-2.05,0],['H',2.05,0]],
+  C3H8:[['C',-1.5,0],['C',0,0],['C',1.5,0],['H',-2.45,0],['H',-1.5,-.98],['H',-1.5,.98],['H',0,-.98],['H',0,.98],['H',1.5,-.98],['H',1.5,.98],['H',2.45,0]],
+  CH3OH:[['C',-.7,0],['O',.75,0],['H',-1.65,0],['H',-.75,-.98],['H',-.75,.98],['H',1.4,-.7]],
+  HNO3:[['O',0,-1.3],['N',0,.1],['O',-1.2,.8],['O',1.2,.8],['H',.85,-1.9]]
+};
+
+/* ---------- equations ---------- */
+const INTRO=[
+  {name:'Make Ammonia',...parseEq('N2 + 3H2 -> 2NH3')},
+  {name:'Separate Water',...parseEq('2H2O -> 2H2 + O2')},
+  {name:'Combust Methane',...parseEq('CH4 + 2O2 -> CO2 + 2H2O')}
+];
+const POOL={
+  1:['2H2 + O2 -> 2H2O','H2 + Cl2 -> 2HCl','H2 + F2 -> 2HF','N2 + O2 -> 2NO','2N2 + O2 -> 2N2O','2C + O2 -> 2CO',
+     '2CO + O2 -> 2CO2','2SO2 + O2 -> 2SO3','2NO + O2 -> 2NO2','2H2O2 -> 2H2O + O2','C + 2H2 -> CH4','2HCl -> H2 + Cl2'],
+  2:['N2 + 3F2 -> 2NF3','2NCl3 -> N2 + 3Cl2','2NH3 -> N2 + 3H2','N2 + 2O2 -> 2NO2','CH4 + H2O -> CO + 3H2','CO + 2H2 -> CH3OH',
+     '2NO + 2H2 -> N2 + 2H2O','CS2 + 3O2 -> CO2 + 2SO2','2N2O -> 2N2 + O2','2H2S + 3O2 -> 2H2O + 2SO2','C2H4 + 3O2 -> 2CO2 + 2H2O','2SO3 -> 2SO2 + O2'],
+  3:['2C2H6 + 7O2 -> 4CO2 + 6H2O','C3H8 + 5O2 -> 3CO2 + 4H2O','2C2H2 + 5O2 -> 4CO2 + 2H2O','4NH3 + 3O2 -> 2N2 + 6H2O','4NH3 + 5O2 -> 4NO + 6H2O',
+     '4HCl + O2 -> 2Cl2 + 2H2O','2F2 + 2H2O -> 4HF + O2','3NO2 + H2O -> 2HNO3 + NO','4NH3 + 6NO -> 5N2 + 6H2O','2CH3OH + 3O2 -> 2CO2 + 4H2O',
+     '2NF3 + 3H2 -> N2 + 6HF','CH4 + 4F2 -> CF4 + 4HF']
+};
+const INTRO_MAX=3, GMAX={1:5,2:6,3:8};
+const STEPS=[
+  {t:'intro',k:0,label:'Make Ammonia'},{t:'intro',k:1,label:'Separate Water'},{t:'intro',k:2,label:'Combust Methane'},
+  {t:'game',k:1,label:'Level 1'},{t:'game',k:2,label:'Level 2'},{t:'game',k:3,label:'Level 3'}
+];
+
+function parseEq(s){
+  const [l,r]=s.split('->');
+  const side=x=>x.split('+').map(t=>t.trim()).map(t=>{const m=t.match(/^(\d*)(.+)$/);return [m[2],+m[1]||1]});
+  const L=side(l),R=side(r);
+  return {r:L.map(t=>t[0]),p:R.map(t=>t[0]),a:[...L,...R].map(t=>t[1])};
+}
+function atoms(f){const m={};f.replace(/([A-Z][a-z]?)(\d*)/g,(_,e,n)=>{m[e]=(m[e]||0)+(+n||1)});return m}
+function fmt(f){return f.replace(/(\d+)/g,'<sub>$1</sub>')}
+function totals(eq,c){
+  const L={},R={};const nr=eq.r.length;
+  eq.r.forEach((f,i)=>{const a=atoms(f);for(const e in a)L[e]=(L[e]||0)+a[e]*c[i]});
+  eq.p.forEach((f,i)=>{const a=atoms(f);for(const e in a)R[e]=(R[e]||0)+a[e]*c[nr+i]});
+  return {L,R};
+}
+function elems(eq){const o=[];[...eq.r,...eq.p].forEach(f=>{for(const e in atoms(f))if(!o.includes(e))o.push(e)});return o}
+function isBal(T){const ks=new Set([...Object.keys(T.L),...Object.keys(T.R)]);for(const k of ks)if((T.L[k]||0)!==(T.R[k]||0))return false;return true}
+function gcd(a,b){return b?gcd(b,a%b):a}
+function gcdAll(c){return c.reduce((g,x)=>gcd(g,x))}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function eqText(eq,c){
+  const nr=eq.r.length;
+  const side=(fs,off)=>fs.map((f,i)=>(c[off+i]>1?c[off+i]:'')+fmt(f)).join(' + ');
+  return `<span class="eqt">${side(eq.r,0)} &rarr; ${side(eq.p,nr)}</span>`;
+}
+// sanity check of the data
+[...INTRO,...Object.values(POOL).flat().map(parseEq)].forEach(eq=>{
+  const fs=[...eq.r,...eq.p];
+  fs.forEach(f=>{if(!LAY[f])console.warn('no layout',f)});
+  if(!isBal(totals(eq,eq.a))||gcdAll(eq.a)!==1)console.warn('bad answer',eq);
+  if(isBal(totals(eq,eq.a.map(()=>1))))console.warn('balanced at all 1s',eq);
+});
+
+/* ---------- drawing ---------- */
+function mix(hex,t,to){const n=parseInt(hex.slice(1),16);const ch=[n>>16,n>>8&255,n&255].map(v=>Math.round(v+(to-v)*t));return `rgb(${ch})`}
+document.getElementById('grads').innerHTML=Object.entries(EL).map(([e,d])=>
+  `<radialGradient id="g-${e}" cx="35%" cy="30%" r="75%"><stop offset="0%" stop-color="${mix(d.c,.7,255)}"/><stop offset="45%" stop-color="${d.c}"/><stop offset="100%" stop-color="${mix(d.c,.4,0)}"/></radialGradient>`).join('');
+function atomSVG(e,x,y,r){return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#g-${e})" stroke="#111" stroke-width="1.4"/>`}
+const BCACHE={};
+function bounds(f){
+  if(BCACHE[f])return BCACHE[f];
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const [e,x,y] of LAY[f]){const r=EL[e].r;x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);y0=Math.min(y0,y-r);y1=Math.max(y1,y+r)}
+  return BCACHE[f]={x0,x1,y0,y1,w:x1-x0,h:y1-y0};
+}
+function molSVG(f,cx,cy,r){
+  const b=bounds(f),ox=cx-(b.x0+b.w/2)*r,oy=cy-(b.y0+b.h/2)*r;
+  return LAY[f].map(([e,x,y])=>atomSVG(e,ox+x*r,oy+y*r,EL[e].r*r)).join('');
+}
+const RCAP=26;
+function boxSVG(terms,coefs,W,H,maxN){
+  const n=terms.length,colW=W/n,pad=8,ih=H-2*pad;
+  const rFor=(f,gc)=>{const b=bounds(f),rows=Math.ceil(maxN/gc);return Math.min(RCAP,(colW-pad)/gc/(b.w+.5),ih/rows/(b.h+.45))};
+  let r=Infinity;
+  terms.forEach(f=>{let best=0;for(let gc=1;gc<=3;gc++)best=Math.max(best,rFor(f,gc));r=Math.min(r,best)});
+  let s=`<svg width="${W}" height="${H}">`;
+  terms.forEach((f,i)=>{
+    let gc=1;while(gc<3&&rFor(f,gc)<r-1e-6)gc++;
+    const rows=Math.ceil(maxN/gc),cellW=colW/gc,cellH=ih/rows,k=coefs[i];
+    for(let j=0;j<k;j++){
+      const row=Math.floor(j/gc),c=j%gc,m=Math.min(gc,k-row*gc);
+      const cx=i*colW+colW/2+(c-(m-1)/2)*cellW, cy=H-pad-(row+.5)*cellH;
+      s+=molSVG(f,cx,cy,r);
+    }
+  });
+  return s+'</svg>';
+}
+function barsSVG(counts,els,maxC,W,H){
+  const n=els.length,gw=W/n,base=H-38,top=28,unit=(base-top)/maxC;
+  let s=`<svg width="${W}" height="${H}">`;
+  els.forEach((e,i)=>{
+    const cx=gw*(i+.5),v=counts[e]||0,h=v*unit;
+    s+=`<rect x="${cx-26}" y="${base-h}" width="52" height="${h}" fill="${EL[e].c}" stroke="#222" stroke-width="2"/>`;
+    s+=`<line x1="${cx-36}" x2="${cx+36}" y1="${base}" y2="${base}" stroke="#222" stroke-width="2.5"/>`;
+    s+=`<text x="${cx}" y="${base-h-6}" class="bv">${v}</text>`;
+    s+=atomSVG(e,cx-14,base+19,11)+`<text x="${cx+2}" y="${base+27}" class="bl">${e}</text>`;
+  });
+  return s+'</svg>';
+}
+function pile(e,n,cx,by){
+  const ar=9.5,per=5;let s='';
+  for(let j=0;j<n;j++){const row=Math.floor(j/per),c=j%per,m=Math.min(per,n-row*per);
+    s+=atomSVG(e,cx+(c-(m-1)/2)*ar*1.9,by-ar-row*ar*1.75,ar)}
+  return s;
+}
+function scalesSVG(T,els,W,H){
+  const n=els.length,gw=Math.min(370,W/n),x0=(W-gw*n)/2;
+  let s=`<svg width="${W}" height="${H}">`;
+  els.forEach((e,i)=>{
+    const cx=x0+gw*(i+.5),L=T.L[e]||0,R=T.R[e]||0,py=H-66;
+    const ang=Math.max(-20,Math.min(20,(R-L)*5)),rad=ang*Math.PI/180;
+    s+=`<polygon points="${cx},${py} ${cx-22},${H-34} ${cx+22},${H-34}" fill="#8a6d3b" stroke="#222" stroke-width="2"/>`;
+    s+=`<g transform="rotate(${ang} ${cx} ${py})"><rect x="${cx-140}" y="${py-4}" width="280" height="8" rx="3" fill="#555" stroke="#222"/>${pile(e,L,cx-95,py-4)}${pile(e,R,cx+95,py-4)}</g>`;
+    [[-95,L],[95,R]].forEach(([d,v])=>{const ex=cx+d*Math.cos(rad),ey=py+d*Math.sin(rad);s+=`<text x="${ex}" y="${ey+28}" class="sl">${v}</text>`});
+    s+=atomSVG(e,cx-14,H-15,10)+`<text x="${cx+1}" y="${H-7}" class="bl">${e}</text>`;
+  });
+  return s+'</svg>';
+}
+function faceSVG(happy,size){
+  const s=size,m=happy?`M${s*.3} ${s*.6} Q${s*.5} ${s*.82} ${s*.7} ${s*.6}`:`M${s*.3} ${s*.74} Q${s*.5} ${s*.54} ${s*.7} ${s*.74}`;
+  return `<svg width="${s}" height="${s}" viewBox="0 0 ${s} ${s}"><circle cx="${s/2}" cy="${s/2}" r="${s/2-2}" fill="#ffe033" stroke="#b08f00" stroke-width="2"/><circle cx="${s*.36}" cy="${s*.38}" r="${s*.06}" fill="#222"/><circle cx="${s*.64}" cy="${s*.38}" r="${s*.06}" fill="#222"/><path d="${m}" fill="none" stroke="#222" stroke-width="${s*.05}" stroke-linecap="round"/></svg>`;
+}
+function arrowSVG(col){return `<svg width="110" height="60" viewBox="0 0 110 60"><polygon points="2,18 64,18 64,2 108,30 64,58 64,42 2,42" fill="${col}" stroke="#222" stroke-width="2"/></svg>`}
+function legendHTML(els){return `<div class="legend">${els.map(e=>`<span><svg width="24" height="24">${atomSVG(e,12,12,10)}</svg>${EL[e].n}</span>`).join('')}</div>`}
+function termsHTML(fs,c,off,max,locked){
+  const n=fs.length;let h=`<div class="terms ${locked?'locked':''}">`;
+  fs.forEach((f,i)=>{const gi=off+i,v=c[gi];
+    const padS=n===2?(i===0?"padding-right:26px":"padding-left:26px"):"";
+    h+=`<div class="term" style="width:${100/n}%;${padS}"><div class="spin"><button data-act="inc" data-i="${gi}" aria-label="more ${f}" ${locked||v>=max?'disabled':''}>&#9650;</button><div class="num">${v}</div><button data-act="dec" data-i="${gi}" aria-label="fewer ${f}" ${locked||v<=1?'disabled':''}>&#9660;</button></div><div class="formula">${fmt(f)}</div></div>`;
+    if(i>0)h+=`<div class="plus" style="left:${100*i/n}%">+</div>`;
+  });
+  return h+'</div>';
+}
+
+/* ---------- state ---------- */
+let step=0,tool='bars';
+const introC=INTRO.map(e=>e.a.map(()=>1));
+const games={};
+const GOAL=5;
+function newGame(L){
+  const g={L,queue:shuffle(POOL[L].slice()),done:[],ch:null,tries:0,view:null,armed:false};
+  g.ch=draw(g);return g;
+}
+// next equation: never one already balanced this round or the one just missed
+function draw(g){
+  const avoid=new Set([...g.done.map(d=>d.s),g.ch&&g.ch.s]);
+  g.queue=g.queue.filter(s=>!avoid.has(s));
+  if(!g.queue.length)g.queue=shuffle(POOL[g.L].filter(s=>!avoid.has(s)));
+  const s=g.queue.pop(),eq=parseEq(s);
+  return {s,eq,c:eq.a.map(()=>1),fb:null,msg:''};
+}
+function game(L){return games[L]||(games[L]=newGame(L))}
+
+/* ---------- screens ---------- */
+function introHTML(k){
+  const eq=INTRO[k],c=introC[k],nr=eq.r.length,T=totals(eq,c),bal=isBal(T),els=elems(eq);
+  const maxT=totals(eq,eq.a.map(()=>INTRO_MAX)),maxC=Math.max(...Object.values(maxT.L),...Object.values(maxT.R));
+  const tb=(v,l)=>`<button class="tbtn ${tool===v?'on':''}" data-act="tool" data-v="${v}">${l}</button>`;
+  let h=`<div class="strip"><div class="rxn">${eq.name}</div><div class="hint">Click the arrows to change how many of each molecule there are, until both sides have the same atoms.</div>
+    <div class="toolsel">Show: ${tb('bars','Bar graphs')}${tb('scales','Balance scales')}${tb('none','Nothing')}</div><button class="small" data-act="reset">&#8634; Reset</button></div>`;
+  h+=`<div class="row trow">`;
+  if(tool==='bars')h+=`<div class="side">${barsSVG(T.L,els,maxC,480,156)}</div><div class="mid"><div class="sign ${bal?'ok':'no'}">${bal?'=':'&ne;'}</div></div><div class="side">${barsSVG(T.R,els,maxC,480,156)}</div>`;
+  else if(tool==='scales')h+=`<div>${scalesSVG(T,els,1120,156)}</div>`;
+  else h+=`<div style="display:flex;align-items:center">${legendHTML(els)}</div>`;
+  h+=`</div>`;
+  h+=`<div class="row brow"><div class="side box">${boxSVG(eq.r,c.slice(0,nr),476,232,INTRO_MAX)}</div>
+    <div class="mid"><div style="visibility:${bal?'visible':'hidden'}">${faceSVG(true,84)}</div>${arrowSVG('#ffe633')}<div style="height:84px"></div></div>
+    <div class="side box">${boxSVG(eq.p,c.slice(nr),476,232,INTRO_MAX)}</div></div>`;
+  h+=`<div class="row erow"><div class="side">${termsHTML(eq.r,c,0,INTRO_MAX,false)}</div><div class="mid">${arrowSVG('#ffe633')}</div><div class="side">${termsHTML(eq.p,c,nr,INTRO_MAX,false)}</div></div>`;
+  return h;
+}
+function fbHTML(g,ch,review,idx){
+  const n=g.done.length;
+  if(review)return `<div class="rv">Looking back at equation ${idx+1}</div><button class="gbtn alt" data-act="current">${n>=GOAL?'Back to results':'Back to current'} &#9654;</button>`;
+  switch(ch.fb){
+    case null:return `<div class="msg">One chance!<br>Check carefully.</div><button class="gbtn" data-act="check">Check</button>`;
+    case 'right':return `${faceSVG(true,70)}<div class="msg">Balanced!</div><button class="gbtn" data-act="next">${n===GOAL-1?'See results':'Next'} &#9654;</button>`;
+    case 'wrong':return `${faceSVG(false,70)}<div class="msg">${ch.msg}</div><button class="gbtn" data-act="newone">New equation &#9654;</button>`;
+  }
+}
+function gameHTML(L){
+  const g=game(L),n=g.done.length,finished=n>=GOAL,idx=g.view??n,MAX=GMAX[L];
+  const showSummary=finished&&g.view==null;
+  const ch=showSummary?null:(g.view!=null?g.done[g.view]:g.ch);
+  let h=`<div class="ghead"><b>Level ${L}</b><div class="gnav"><button data-act="prev" aria-label="previous equation" ${idx>0?'':'disabled'}>&#9664;</button><span>${showSummary?'Level complete':`Equation ${idx+1} of ${GOAL}`}</span><button data-act="fwd" aria-label="next equation" ${g.view!=null?'':'disabled'}>&#9654;</button></div>
+    <span>Balanced: <b>${n}/${GOAL}</b> &nbsp;Tries: <b>${g.tries}</b></span>${ch?legendHTML(elems(ch.eq)):'<span style="margin-left:auto"></span>'}<button class="so ${g.armed?'armed':''}" data-act="startover">${g.armed?'Click again to start over':'Start Over'}</button></div>`;
+  h+=`<div class="gbody"><div class="gleft">`;
+  if(showSummary){
+    const perfect=g.tries===GOAL;
+    h+=`<div class="summary"><div class="big">Level ${L} complete!</div><div class="score">You balanced ${GOAL} equations in ${g.tries} tries${perfect?' &mdash; perfect!':'.'}</div>
+      <ol class="sumlist">${g.done.map(c=>`<li>${eqText(c.eq,c.c)}</li>`).join('')}</ol>
+      <div class="sbtns"><button class="gbtn alt" data-act="replay">&#8634; Play Level ${L} again</button>${L<3?`<button class="gbtn" data-act="nextlevel">Go to Level ${L+1} &#9654;</button>`:''}</div></div>`;
+  }else{
+    const review=g.view!=null,locked=review||ch.fb!=null,nr=ch.eq.r.length,fit=Math.max(4,...ch.c);
+    h+=`<div class="row brow"><div class="side box">${boxSVG(ch.eq.r,ch.c.slice(0,nr),386,316,fit)}</div>
+      <div class="mid">${arrowSVG('#3d74c4')}${fbHTML(g,ch,review,idx)}</div>
+      <div class="side box">${boxSVG(ch.eq.p,ch.c.slice(nr),386,316,fit)}</div></div>`;
+    h+=`<div class="row erow"><div class="side">${termsHTML(ch.eq.r,ch.c,0,MAX,locked)}</div><div class="mid">${arrowSVG('#3d74c4')}</div><div class="side">${termsHTML(ch.eq.p,ch.c,nr,MAX,locked)}</div></div>`;
+  }
+  h+=`</div><div class="slist"><div class="sh">Your balanced equations</div>`;
+  for(let i=0;i<GOAL;i++){
+    if(i<n)h+=`<button class="sitem ${g.view===i?'on':''}" data-act="view" data-i="${i}"><span class="sn">${i+1}</span><span class="se">${eqText(g.done[i].eq,g.done[i].c)}</span></button>`;
+    else if(i===n)h+=`<div class="sitem cur"><span class="sn">${i+1}</span><span class="se muted">working on it&hellip;</span></div>`;
+    else h+=`<div class="sitem future"><span class="sn">${i+1}</span></div>`;
+  }
+  h+=`<div class="stip">Click a finished equation to look at it again.</div></div></div>`;
+  return h;
+}
+const stage=document.getElementById('stage'),main=document.getElementById('main');
+function render(){
+  const s=STEPS[step];
+  stage.className=s.t==='game'?'game':'';
+  document.getElementById('steps').innerHTML=STEPS.map((x,i)=>{
+    const g=x.t==='game'&&games[x.k];const sc=g&&g.done.length>=GOAL?`<span class="sc">&#10003; ${g.tries} tries</span>`:'';
+    return `<button class="chip ${i===step?'on':''}" data-act="go" data-i="${i}">${x.label}${sc}</button>`}).join('');
+  main.innerHTML=s.t==='intro'?introHTML(s.k):gameHTML(s.k);
+  const p=STEPS[step-1],n=s.t==='intro'?STEPS[step+1]:null;
+  document.getElementById('foot').innerHTML=`<button class="navbtn back ${p?'':'invis'}" data-act="navback">&#9664; Back${p?': '+p.label:''}</button><div class="where">Step ${step+1} of ${STEPS.length}</div><button class="navbtn ${n?'':'invis'}" data-act="navnext">Next${n?': '+n.label:''} &#9654;</button>`;
+}
+
+/* ---------- actions ---------- */
+stage.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-act]');if(!b||b.disabled)return;
+  const act=b.dataset.act,i=+b.dataset.i,s=STEPS[step];
+  const g=s.t==='game'?game(s.k):null;
+  switch(act){
+    case 'go':step=i;break;
+    case 'navback':if(step>0)step--;break;
+    case 'navnext':case 'nextlevel':if(step<STEPS.length-1)step++;break;
+    case 'tool':tool=b.dataset.v;break;
+    case 'reset':introC[s.k]=INTRO[s.k].a.map(()=>1);break;
+    case 'inc':case 'dec':{
+      const d=act==='inc'?1:-1;
+      if(s.t==='intro'){const c=introC[s.k];c[i]=Math.max(1,Math.min(INTRO_MAX,c[i]+d))}
+      else{if(g.view!=null||!g.ch||g.ch.fb)break;const c=g.ch.c;c[i]=Math.max(1,Math.min(GMAX[s.k],c[i]+d))}
+      break}
+    case 'check':{
+      const ch=g.ch,T=totals(ch.eq,ch.c),bal=isBal(T),simp=gcdAll(ch.c)===1;
+      g.tries++;
+      if(bal&&simp)ch.fb='right';
+      else{ch.fb='wrong';ch.msg=bal?'Balanced, but not the smallest numbers. Here comes a new one.':'Not balanced. Here comes a new one.'}
+      break}
+    case 'newone':g.ch=draw(g);break;
+    case 'next':g.done.push(g.ch);g.ch=g.done.length<GOAL?draw(g):null;g.view=null;break;
+    case 'prev':{const idx=g.view??g.done.length;if(idx>0)g.view=idx-1;break}
+    case 'fwd':if(g.view!=null){g.view++;if(g.view>=g.done.length)g.view=null}break;
+    case 'current':g.view=null;break;
+    case 'view':g.view=i;break;
+    case 'startover':
+      if(g.armed){games[s.k]=newGame(s.k)}
+      else{g.armed=true;setTimeout(()=>{if(g.armed){g.armed=false;render()}},3000)}
+      break;
+    case 'replay':games[s.k]=newGame(s.k);break;
+  }
+  render();
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('input,textarea'))return;
+  if(e.key==='ArrowRight'&&e.altKey&&step<STEPS.length-1){step++;render()}
+  if(e.key==='ArrowLeft'&&e.altKey&&step>0){step--;render()}
+});
+function fit(){const sc=Math.min(innerWidth/1280,innerHeight/720);stage.style.transform=`translate(-50%,-50%) scale(${sc})`}
+addEventListener('resize',fit);fit();render();
+}
+</script>
+</body>
+</html>
